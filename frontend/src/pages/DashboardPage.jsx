@@ -157,10 +157,10 @@ export default function DashboardPage() {
             accent="sky"
             onClick={() => setWardenModalType('on_leave')}
           />
-          <StatCard title="Pending Outpass Requests" value={s.pending_outpass} icon={ClipboardList} accent="amber" />
-          <StatCard title="Pending Complaints" value={s.pending_complaints} icon={MessageSquareWarning} accent="rose" />
-          <StatCard title="Fee Collected" value={`₹${s.fee_collected.toLocaleString()}`} subtitle={`Pending: ₹${s.fee_pending.toLocaleString()}`} icon={Receipt} accent="emerald" />
-          <StatCard title="Mess Low-Stock Alerts" value={s.mess_alerts_count} icon={AlertTriangle} accent={s.mess_alerts_count > 0 ? 'rose' : 'navy'} />
+          <StatCard title="Pending Outpass Requests" value={s.pending_outpass} subtitle="Review pending leaves" icon={ClipboardList} accent="amber" onClick={() => navigate('/requests?status=pending')} />
+          <StatCard title="Pending Complaints" value={s.pending_complaints} subtitle="View open complaints" icon={MessageSquareWarning} accent="rose" onClick={() => navigate('/complaints?status=open')} />
+          <StatCard title="Fee Collected" value={`₹${s.fee_collected.toLocaleString()}`} subtitle={`Pending: ₹${s.fee_pending.toLocaleString()}`} icon={Receipt} accent="emerald" onClick={() => navigate('/fees')} />
+          <StatCard title="Mess Low-Stock Alerts" value={s.mess_alerts_count} subtitle="View low stock items" icon={AlertTriangle} accent={s.mess_alerts_count > 0 ? 'rose' : 'navy'} onClick={() => navigate('/mess?low_stock=true')} />
         </div>
 
         <Modal open={!!wardenModalType} onClose={() => setWardenModalType(null)} title={modalTitle} maxWidth="max-w-4xl">

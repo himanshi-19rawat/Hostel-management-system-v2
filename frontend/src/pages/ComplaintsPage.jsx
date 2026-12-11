@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -8,10 +9,10 @@ import { StatusBadge, LoadingSpinner, EmptyState, Modal } from '../components/UI
 export default function ComplaintsPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [complaints, setComplaints] = useState([]);
-  const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState('all');
+  const statusFilter = searchParams.get('status') || 'all';
 
   const [submitModal, setSubmitModal] = useState(false);
   const [resolveModal, setResolveModal] = useState(null);
@@ -24,12 +25,9 @@ export default function ComplaintsPage() {
   const loadComplaints = async () => {
     setLoading(true);
     try {
-      const reqs = [api.get('/complaints', { params: { status: statusFilter } })];
-      if (user?.role === 'student') reqs.push(api.get('/requests'));
-      const [cRes, rRes] = await Promise.all(reqs);
-      setComplaints(cRes.data.data);
-      if (rRes) setRequests(rRes.data.data);
-    } catch (err) {
+      const res = await api.get('/complaints', { params: { status: statusFilter } });
+      setComplaints(res.data.data);
+    } catch {
       showToast('Failed to load complaints', 'error');
     } finally {
       setLoading(false);
@@ -83,7 +81,7 @@ export default function ComplaintsPage() {
 
       <div className="card">
         <div className="p-4 border-b border-slate-200 dark:border-slate-800">
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="input-field w-44">
+          <select value={statusFilter} onChange={(e) => setSearchParams(e.target.value === 'all' ? {} : { status: e.target.value })} className="input-field w-44">
             <option value="all">All Status</option>
             <option value="open">Open</option>
             <option value="in_progress">In Progress</option>
@@ -132,36 +130,6 @@ export default function ComplaintsPage() {
           </div>
         )}
       </div>
-
-      {user?.role === 'student' && (
-        <div className="card p-5">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">My Leave & Outpass Requests (Type & Status)</h3>
-          {requests.length === 0 ? <EmptyState title="No leave/outpass requests" /> : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs uppercase bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400">
-                  <tr>
-                    <th className="px-4 py-2.5">Request Type</th>
-                    <th className="px-4 py-2.5">Destination</th>
-                    <th className="px-4 py-2.5">Duration</th>
-                    <th className="px-4 py-2.5">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {requests.map((r) => (
-                    <tr key={r.id}>
-                      <td className="px-4 py-2.5 font-medium">{r.request_type}</td>
-                      <td className="px-4 py-2.5">{r.destination}</td>
-                      <td className="px-4 py-2.5 text-xs text-slate-500">{r.from_datetime} → {r.to_datetime}</td>
-                      <td className="px-4 py-2.5"><StatusBadge status={r.status} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Submit Complaint Modal */}
       <Modal open={submitModal} onClose={() => setSubmitModal(false)} title="Submit Hostel Complaint">

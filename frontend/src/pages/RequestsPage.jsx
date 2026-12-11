@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, Check, X } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -8,9 +9,10 @@ import { StatusBadge, LoadingSpinner, EmptyState, Modal } from '../components/UI
 export default function RequestsPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState('all');
+  const statusFilter = searchParams.get('status') || 'all';
   const [modalOpen, setModalOpen] = useState(false);
 
   const [form, setForm] = useState({
@@ -72,7 +74,7 @@ export default function RequestsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-            {isParent ? 'Approved Leave Requests (Read-Only)' : 'Leave & Outpass Management'}
+            {isParent ? 'Approved Leave Requests (Read-Only)' : isStudent ? 'My Leaves & Outpass Requests' : 'Leave & Outpass Management'}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {isWarden ? 'Review, approve, or reject student leave and outpass requests' : isStudent ? 'Submit outpass/leave requests and track approval status' : 'Approved leave records for your linked student'}
@@ -88,7 +90,7 @@ export default function RequestsPage() {
       <div className="card">
         {!isParent && (
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="input-field w-44">
+            <select value={statusFilter} onChange={(e) => setSearchParams(e.target.value === 'all' ? {} : { status: e.target.value })} className="input-field w-44">
               <option value="all">All Status</option>
               <option value="pending">Pending</option>
               <option value="approved">Approved</option>

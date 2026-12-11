@@ -5,6 +5,18 @@ const { authenticate, authorize } = require('../middleware/auth');
 const router = express.Router();
 router.use(authenticate);
 
+// GET /api/mess/suppliers - Distinct existing suppliers
+router.get('/suppliers', authorize('admin', 'warden'), async (req, res, next) => {
+  try {
+    const [rows] = await pool.query(
+      "SELECT DISTINCT supplier_name FROM mess_inventory WHERE supplier_name IS NOT NULL AND TRIM(supplier_name) != '' ORDER BY supplier_name ASC"
+    );
+    res.json({ success: true, data: rows.map((r) => r.supplier_name) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/mess
 router.get('/', authorize('admin', 'warden'), async (req, res, next) => {
   try {

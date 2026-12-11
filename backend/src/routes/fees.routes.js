@@ -10,7 +10,13 @@ router.get('/', authorize('admin', 'warden', 'student'), async (req, res, next) 
   try {
     const { status, search } = req.query;
     let sql = `
-      SELECT fr.*, (fr.amount_due - fr.amount_paid) AS balance,
+      SELECT fr.*,
+             (fr.amount_due - fr.amount_paid) AS balance,
+             CASE
+               WHEN fr.status = 'paid' OR fr.amount_paid >= fr.amount_due THEN 'paid'
+               WHEN fr.due_date < CURDATE() AND fr.amount_paid < fr.amount_due THEN 'overdue'
+               ELSE fr.status
+             END AS status,
              sp.roll_number, u.full_name AS student_name, u.email AS student_email
       FROM fee_records fr
       JOIN student_profiles sp ON fr.student_id = sp.id
@@ -24,8 +30,14 @@ router.get('/', authorize('admin', 'warden', 'student'), async (req, res, next) 
       params.push(req.user.student_id);
     }
     if (status && status !== 'all') {
-      sql += ' AND fr.status = ?';
-      params.push(status);
+      if (status === 'overdue') {
+        sql += " AND fr.status != 'paid' AND fr.amount_paid < fr.amount_due AND fr.due_date < CURDATE()";
+      } else if (status === 'paid') {
+        sql += " AND (fr.status = 'paid' OR fr.amount_paid >= fr.amount_due)";
+      } else {
+        sql += ' AND fr.status = ? AND fr.due_date >= CURDATE()';
+        params.push(status);
+      }
     }
     if (search) {
       sql += ' AND (fr.invoice_number LIKE ? OR u.full_name LIKE ? OR sp.roll_number LIKE ?)';

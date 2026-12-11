@@ -34,15 +34,13 @@ const ROLE_NAV = {
     { to: '/fees', label: 'My Fee Dues', icon: Receipt },
     { to: '/requests', label: 'Leave & Outpass', icon: ClipboardList },
     { to: '/complaints', label: 'My Complaints', icon: MessageSquareWarning },
-    { to: '/notices', label: 'Notices & Calendar', icon: Bell },
-    { to: '/tqm', label: 'TQM Feedback', icon: Star }
+    { to: '/notices', label: 'Notices & Calendar', icon: Bell }
   ],
   parent: [
     { to: '/dashboard', label: 'Student Overview', icon: LayoutDashboard },
     { to: '/gate-logs', label: 'Gate Entry / Exit', icon: ShieldCheck },
     { to: '/requests', label: 'Approved Leaves', icon: ClipboardList },
-    { to: '/notices', label: 'Hostel Activity', icon: Bell },
-    { to: '/tqm', label: 'TQM Feedback', icon: Star }
+    { to: '/notices', label: 'Hostel Activity', icon: Bell }
   ],
   security: [
     { to: '/dashboard', label: 'Gate Console', icon: ShieldCheck },
@@ -84,7 +82,7 @@ export default function Layout({ children }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-navy-900 text-slate-100 flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen bg-navy-900 text-slate-100 flex flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:translate-x-0 shrink-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

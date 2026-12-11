@@ -95,6 +95,7 @@ export default function FeesPage() {
   const filtered = records.filter((r) =>
     `${r.invoice_number} ${r.student_name} ${r.roll_number}`.toLowerCase().includes(search.toLowerCase())
   );
+  const todayStr = new Date().toISOString().split('T')[0];
 
   return (
     <div className="space-y-6">
@@ -155,8 +156,12 @@ export default function FeesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filtered.map((f) => (
-                  <tr key={f.id}>
+                {filtered.map((f) => {
+                  const isPaid = f.status === 'paid' || Number(f.balance) <= 0;
+                  const isOverdue = !isPaid && (f.status === 'overdue' || (f.due_date && f.due_date < todayStr));
+                  const displayStatus = isPaid ? 'paid' : isOverdue ? 'overdue' : f.status;
+                  return (
+                  <tr key={f.id} className={isOverdue ? 'bg-rose-50/50 dark:bg-rose-950/20' : ''}>
                     <td className="px-4 py-3 font-mono text-xs font-semibold">{f.invoice_number}</td>
                     <td className="px-4 py-3">
                       <p className="font-semibold text-slate-900 dark:text-white">{f.student_name}</p>
@@ -166,10 +171,13 @@ export default function FeesPage() {
                     <td className="px-4 py-3">₹{Number(f.amount_due).toLocaleString()}</td>
                     <td className="px-4 py-3 text-emerald-600 font-medium">₹{Number(f.amount_paid).toLocaleString()}</td>
                     <td className="px-4 py-3 font-bold">₹{Number(f.balance).toLocaleString()}</td>
-                    <td className="px-4 py-3"><StatusBadge status={f.status} /></td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={displayStatus} />
+                      {isOverdue && <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-0.5">Due: {f.due_date}</p>}
+                    </td>
                     {isStaff && (
                       <td className="px-4 py-3 text-right">
-                        {f.status !== 'paid' && (
+                        {!isPaid && (
                           <button
                             onClick={() => {
                               setPayModal(f);
@@ -183,7 +191,8 @@ export default function FeesPage() {
                       </td>
                     )}
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

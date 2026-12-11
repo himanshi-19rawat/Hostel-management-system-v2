@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, AlertTriangle, PackagePlus } from 'lucide-react';
 import api from '../api/client';
 import { useToast } from '../context/ToastContext';
@@ -6,19 +7,36 @@ import { LoadingSpinner, EmptyState, Modal } from '../components/UI';
 
 export default function MessPage() {
   const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const lowStockOnly = searchParams.get('low_stock') === 'true';
+
   const [items, setItems] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
+  const [supplierDropdownOpen, setSupplierDropdownOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
-  const [form, setForm] = useState({
-    item_name: '', category: 'Grains & Pulses', quantity: 50, unit: 'kg', reorder_level: 15, unit_cost: 60, supplier_name: ''
-  });
+
+  const emptyForm = {
+    item_name: '',
+    category: 'Grains & Pulses',
+    quantity: '',
+    unit: '',
+    reorder_level: '',
+    unit_cost: '',
+    supplier_name: ''
+  };
+  const [form, setForm] = useState(emptyForm);
 
   const loadMess = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/mess');
-      setItems(res.data.data);
-    } catch (err) {
+      const [mRes, sRes] = await Promise.all([
+        api.get('/mess', { params: lowStockOnly ? { low_stock: 'true' } : {} }),
+        api.get('/mess/suppliers')
+      ]);
+      setItems(mRes.data.data);
+      setSuppliers(sRes.data.data || []);
+    } catch {
       showToast('Failed to load mess inventory', 'error');
     } finally {
       setLoading(false);
@@ -27,15 +45,20 @@ export default function MessPage() {
 
   useEffect(() => {
     loadMess();
-  }, []);
+  }, [lowStockOnly]);
 
   const handleAdd = async (e) => {
     e.preventDefault();
     try {
-      await api.post('/mess', form);
+      await api.post('/mess', {
+        ...form,
+        quantity: Number(form.quantity),
+        reorder_level: Number(form.reorder_level) || 10,
+        unit_cost: Number(form.unit_cost) || 0
+      });
       showToast('Inventory item added');
       setModalOpen(false);
-      setForm({ item_name: '', category: 'Grains & Pulses', quantity: 50, unit: 'kg', reorder_level: 15, unit_cost: 60, supplier_name: '' });
+      setForm(emptyForm);
       loadMess();
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to add item', 'error');
@@ -48,10 +71,14 @@ export default function MessPage() {
       await api.patch(`/mess/${item.id}`, { quantity: newQty, restock: delta > 0 });
       showToast(`Stock updated for ${item.item_name}`);
       loadMess();
-    } catch (err) {
+    } catch {
       showToast('Failed to update stock', 'error');
     }
   };
+
+  const filteredSuppliers = suppliers.filter((s) =>
+    s.toLowerCase().includes((form.supplier_name || '').toLowerCase())
+  );
 
   return (
     <div className="space-y-6">
@@ -60,9 +87,24 @@ export default function MessPage() {
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">Mess Inventory Management</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">Track food supplies, reorder alerts, and supplier restocks</p>
         </div>
-        <button onClick={() => setModalOpen(true)} className="btn-primary">
-          <Plus className="w-4 h-4" /> Add Stock Item
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setSearchParams(lowStockOnly ? {} : { low_stock: 'true' })}
+            className={lowStockOnly ? 'btn-primary' : 'btn-secondary'}
+          >
+            <AlertTriangle className="w-4 h-4" />
+            {lowStockOnly ? 'Showing Low Stock' : 'Low Stock Only'}
+          </button>
+          <button
+            onClick={() => {
+              setForm(emptyForm);
+              setModalOpen(true);
+            }}
+            className="btn-primary"
+          >
+            <Plus className="w-4 h-4" /> Add Stock Item
+          </button>
+        </div>
       </div>
 
       <div className="card">
@@ -115,7 +157,7 @@ export default function MessPage() {
         <form onSubmit={handleAdd} className="space-y-3">
           <div>
             <label className="block text-xs font-semibold mb-1">Item Name</label>
-            <input required className="input-field" value={form.item_name} onChange={(e) => setForm({ ...form, item_name: e.target.value })} />
+            <input required placeholder="e.g., Basmati Rice" className="input-field" value={form.item_name} onChange={(e) => setForm({ ...form, item_name: e.target.value })} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -131,22 +173,55 @@ export default function MessPage() {
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1">Unit</label>
-              <input required className="input-field" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
+              <input required placeholder="kg" className="input-field" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">Initial Quantity</label>
-              <input type="number" required className="input-field" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
+              <label className="block text-xs font-semibold mb-1">Quantity</label>
+              <input type="number" step="0.01" min="0" required placeholder="50" className="input-field" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Reorder Alert Level</label>
-              <input type="number" required className="input-field" value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
+              <label className="block text-xs font-semibold mb-1">Reorder Level</label>
+              <input type="number" step="0.01" min="0" required placeholder="15" className="input-field" value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Unit Cost (₹)</label>
+              <input type="number" step="0.01" min="0" placeholder="60" className="input-field" value={form.unit_cost} onChange={(e) => setForm({ ...form, unit_cost: e.target.value })} />
             </div>
           </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Supplier Name</label>
-            <input className="input-field" value={form.supplier_name} onChange={(e) => setForm({ ...form, supplier_name: e.target.value })} />
+          <div className="relative">
+            <label className="block text-xs font-semibold mb-1">Supplier Name (Searchable)</label>
+            <input
+              type="text"
+              placeholder="Search existing supplier or type new..."
+              className="input-field"
+              value={form.supplier_name}
+              onFocus={() => setSupplierDropdownOpen(true)}
+              onBlur={() => setTimeout(() => setSupplierDropdownOpen(false), 150)}
+              onChange={(e) => {
+                setForm({ ...form, supplier_name: e.target.value });
+                setSupplierDropdownOpen(true);
+              }}
+            />
+            {supplierDropdownOpen && filteredSuppliers.length > 0 && (
+              <ul className="absolute z-20 mt-1 w-full max-h-40 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg text-sm">
+                {filteredSuppliers.map((sup) => (
+                  <li key={sup}>
+                    <button
+                      type="button"
+                      onMouseDown={() => {
+                        setForm({ ...form, supplier_name: sup });
+                        setSupplierDropdownOpen(false);
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100"
+                    >
+                      {sup}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">Cancel</button>
