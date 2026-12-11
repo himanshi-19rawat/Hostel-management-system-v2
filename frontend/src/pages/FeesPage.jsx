@@ -1,0 +1,307 @@
+import { useState, useEffect } from 'react';
+import { Plus, IndianRupee, Search } from 'lucide-react';
+import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { StatusBadge, LoadingSpinner, EmptyState, Modal } from '../../src/components/UI';
+
+const getCurrentBillingMonth = () =>
+  new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
+
+const getDefaultDueDate = () => {
+  const d = new Date();
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+  return lastDay.toISOString().split('T')[0];
+};
+
+export default function FeesPage() {
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const [records, setRecords] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  const [invModal, setInvModal] = useState(false);
+  const [payModal, setPayModal] = useState(null);
+
+  const createEmptyInvoice = () => ({
+    student_id: '',
+    fee_type: 'Hostel Rent',
+    billing_month: getCurrentBillingMonth(),
+    amount_due: '',
+    due_date: getDefaultDueDate(),
+    description: ''
+  });
+
+  const [invForm, setInvForm] = useState(createEmptyInvoice);
+  const [payForm, setPayForm] = useState({ amount: '', payment_method: 'UPI', transaction_ref: '', notes: '' });
+
+  const isStaff = ['admin', 'warden'].includes(user?.role);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const reqs = [api.get('/fees', { params: { status: statusFilter, search } })];
+      if (isStaff) reqs.push(api.get('/admin/students'));
+      const [fRes, sRes] = await Promise.all(reqs);
+      setRecords(fRes.data.data);
+      setPayments(fRes.data.payments || []);
+      if (sRes) setStudents(sRes.data.data);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to load fee records', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [statusFilter]);
+
+  const handleCreateInvoice = async (e) => {
+    e.preventDefault();
+    const amt = Number(invForm.amount_due);
+    if (!amt || amt <= 0) {
+      showToast('Please enter a valid positive amount.', 'error');
+      return;
+    }
+    try {
+      await api.post('/fees', { ...invForm, amount_due: amt });
+      showToast('Fee invoice created successfully');
+      setInvModal(false);
+      setInvForm(createEmptyInvoice());
+      loadData();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to create invoice', 'error');
+    }
+  };
+
+  const handleRecordPayment = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post(`/fees/${payModal.id}/pay`, payForm);
+      showToast('Payment recorded and balance updated');
+      setPayModal(null);
+      setPayForm({ amount: '', payment_method: 'UPI', transaction_ref: '', notes: '' });
+      loadData();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to record payment', 'error');
+    }
+  };
+
+  const filtered = records.filter((r) =>
+    `${r.invoice_number} ${r.student_name} ${r.roll_number}`.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Fee & Invoice Management</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {isStaff ? 'Generate invoices and record student fee payments' : 'View your hostel fee dues and payment receipts'}
+          </p>
+        </div>
+        {isStaff && (
+          <button
+            onClick={() => {
+              setInvForm(createEmptyInvoice());
+              setInvModal(true);
+            }}
+            className="btn-primary"
+          >
+            <Plus className="w-4 h-4" /> Create Invoice
+          </button>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search by invoice #, student, or roll no..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="input-field pl-10"
+            />
+          </div>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="input-field sm:w-40">
+            <option value="all">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="partial">Partial</option>
+            <option value="paid">Paid</option>
+            <option value="overdue">Overdue</option>
+          </select>
+        </div>
+
+        {loading ? <LoadingSpinner /> : filtered.length === 0 ? <EmptyState /> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="text-xs uppercase bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400">
+                <tr>
+                  <th className="px-4 py-3">Invoice</th>
+                  <th className="px-4 py-3">Student</th>
+                  <th className="px-4 py-3">Type / Month</th>
+                  <th className="px-4 py-3">Due</th>
+                  <th className="px-4 py-3">Paid</th>
+                  <th className="px-4 py-3">Balance</th>
+                  <th className="px-4 py-3">Status</th>
+                  {isStaff && <th className="px-4 py-3 text-right">Action</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filtered.map((f) => (
+                  <tr key={f.id}>
+                    <td className="px-4 py-3 font-mono text-xs font-semibold">{f.invoice_number}</td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-slate-900 dark:text-white">{f.student_name}</p>
+                      <p className="text-xs text-slate-500">{f.roll_number}</p>
+                    </td>
+                    <td className="px-4 py-3">{f.fee_type} ({f.billing_month})</td>
+                    <td className="px-4 py-3">₹{Number(f.amount_due).toLocaleString()}</td>
+                    <td className="px-4 py-3 text-emerald-600 font-medium">₹{Number(f.amount_paid).toLocaleString()}</td>
+                    <td className="px-4 py-3 font-bold">₹{Number(f.balance).toLocaleString()}</td>
+                    <td className="px-4 py-3"><StatusBadge status={f.status} /></td>
+                    {isStaff && (
+                      <td className="px-4 py-3 text-right">
+                        {f.status !== 'paid' && (
+                          <button
+                            onClick={() => {
+                              setPayModal(f);
+                              setPayForm({ amount: f.balance, payment_method: 'UPI', transaction_ref: '', notes: '' });
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                          >
+                            <IndianRupee className="w-3.5 h-3.5" /> Record Pay
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Recent Payments */}
+      <div className="card p-5">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Recent Payment Transactions</h3>
+        {payments.length === 0 ? <EmptyState title="No payments yet" /> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="uppercase bg-slate-50 dark:bg-slate-800/70 text-slate-500">
+                <tr>
+                  <th className="px-3 py-2">Invoice</th>
+                  <th className="px-3 py-2">Student</th>
+                  <th className="px-3 py-2">Amount</th>
+                  <th className="px-3 py-2">Method</th>
+                  <th className="px-3 py-2">Reference</th>
+                  <th className="px-3 py-2">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {payments.map((p) => (
+                  <tr key={p.id}>
+                    <td className="px-3 py-2 font-mono">{p.invoice_number}</td>
+                    <td className="px-3 py-2">{p.student_name} ({p.roll_number})</td>
+                    <td className="px-3 py-2 font-semibold text-emerald-600">₹{Number(p.amount).toLocaleString()}</td>
+                    <td className="px-3 py-2">{p.payment_method}</td>
+                    <td className="px-3 py-2 font-mono">{p.transaction_ref}</td>
+                    <td className="px-3 py-2 text-slate-500">{p.payment_date}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Create Invoice Modal */}
+      <Modal open={invModal} onClose={() => setInvModal(false)} title="Create Fee Invoice">
+        <form onSubmit={handleCreateInvoice} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold mb-1">Student</label>
+            <select required className="input-field" value={invForm.student_id} onChange={(e) => setInvForm({ ...invForm, student_id: e.target.value })}>
+              <option value="">-- Select Student --</option>
+              {students.map((s) => (
+                <option key={s.id} value={s.id}>{s.full_name} ({s.roll_number})</option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Fee Type</label>
+              <select className="input-field" value={invForm.fee_type} onChange={(e) => setInvForm({ ...invForm, fee_type: e.target.value })}>
+                <option value="Hostel Rent">Hostel Rent</option>
+                <option value="Mess Fee">Mess Fee</option>
+                <option value="Maintenance">Maintenance</option>
+                <option value="Security Deposit">Security Deposit</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Billing Month</label>
+              <input required className="input-field" value={invForm.billing_month} onChange={(e) => setInvForm({ ...invForm, billing_month: e.target.value })} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Amount Due (₹)</label>
+              <input
+                type="number"
+                min="1"
+                step="0.01"
+                required
+                placeholder="Enter positive amount"
+                className="input-field"
+                value={invForm.amount_due}
+                onChange={(e) => setInvForm({ ...invForm, amount_due: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Due Date</label>
+              <input type="date" required className="input-field" value={invForm.due_date} onChange={(e) => setInvForm({ ...invForm, due_date: e.target.value })} />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setInvModal(false)} className="btn-secondary">Cancel</button>
+            <button type="submit" className="btn-primary">Generate Invoice</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Record Payment Modal */}
+      <Modal open={!!payModal} onClose={() => setPayModal(null)} title={`Record Payment (${payModal?.invoice_number})`}>
+        <form onSubmit={handleRecordPayment} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold mb-1">Amount (₹)</label>
+            <input type="number" step="0.01" min="1" max={payModal?.balance} required className="input-field" value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Payment Method</label>
+            <select className="input-field" value={payForm.payment_method} onChange={(e) => setPayForm({ ...payForm, payment_method: e.target.value })}>
+              <option value="UPI">UPI</option>
+              <option value="Card">Card</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cash">Cash</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Transaction Reference</label>
+            <input className="input-field" placeholder="UPI / Bank Ref ID" value={payForm.transaction_ref} onChange={(e) => setPayForm({ ...payForm, transaction_ref: e.target.value })} />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setPayModal(null)} className="btn-secondary">Cancel</button>
+            <button type="submit" className="btn-primary">Confirm Payment</button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

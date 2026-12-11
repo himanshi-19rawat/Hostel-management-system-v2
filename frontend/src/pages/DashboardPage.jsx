@@ -1,0 +1,585 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Users, BedDouble, DoorOpen, CheckCircle2, AlertTriangle, ClipboardList,
+  Receipt, MessageSquareWarning, ShieldCheck, LogIn, LogOut, Search, CalendarCheck, Star
+} from 'lucide-react';
+import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { StatCard, StatusBadge, LoadingSpinner, EmptyState, Modal } from '../components/UI';
+
+export default function DashboardPage() {
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [wardenModalType, setWardenModalType] = useState(null); // 'inside' | 'on_leave' | null
+  const [roomModalOpen, setRoomModalOpen] = useState(false);
+
+  // Security Gate Console state
+  const [secStudents, setSecStudents] = useState([]);
+  const [secSearch, setSecSearch] = useState('');
+  const [secCheckpoint, setSecCheckpoint] = useState('Main Gate');
+  const [secPurpose, setSecPurpose] = useState('');
+  const [secSubmitting, setSecSubmitting] = useState(null);
+
+  const loadDashboard = async () => {
+    try {
+      const res = await api.get('/dashboard/summary');
+      setData(res.data);
+      if (user?.role === 'security') {
+        const sRes = await api.get('/gate/students');
+        setSecStudents(sRes.data.data);
+      }
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to load dashboard', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadDashboard();
+  }, [user?.role]);
+
+  const handleGateAction = async (studentId, actionType) => {
+    setSecSubmitting(studentId);
+    try {
+      const res = await api.post('/gate/logs', {
+        student_id: studentId,
+        action_type: actionType,
+        checkpoint_name: secCheckpoint,
+        purpose: secPurpose || (actionType === 'entry' ? 'Campus Entry' : 'Campus Exit')
+      });
+      showToast(res.data.message);
+      setSecPurpose('');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to record gate log', 'error');
+    } finally {
+      setSecSubmitting(null);
+    }
+  };
+
+  if (loading) return <LoadingSpinner text="Loading your dashboard..." />;
+  if (!data) return <EmptyState title="Dashboard unavailable" />;
+
+  // 1. ADMINISTRATOR DASHBOARD
+  if (user.role === 'admin') {
+    const s = data.stats;
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Administrator Overview</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Hostel capacity, user accounts, and TQM quality indicators</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <StatCard title="Total Students" value={s.total_students} subtitle="View all students" icon={Users} accent="navy" onClick={() => navigate('/admin/students')} />
+          <StatCard title="Total Rooms" value={s.total_rooms} subtitle="View all rooms" icon={BedDouble} accent="sky" onClick={() => navigate('/admin/rooms')} />
+          <StatCard title="Occupied Rooms" value={s.occupied_rooms} subtitle="View occupied rooms" icon={DoorOpen} accent="amber" onClick={() => navigate('/admin/rooms?filter=occupied')} />
+          <StatCard title="Available Beds" value={s.available_beds} subtitle={`${s.occupied_beds}/${s.total_beds} occupied`} icon={CheckCircle2} accent="emerald" onClick={() => navigate('/admin/rooms?filter=available')} />
+          <StatCard title="Registered Users" value={s.total_users} subtitle={`TQM Score: ${s.tqm_avg_rating}/5`} icon={Star} accent="navy" onClick={() => navigate('/admin/users')} />
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Users by Stakeholder Role</h3>
+            <div className="space-y-3">
+              {data.roleBreakdown.map((r) => (
+                <div key={r.role} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                  <span className="text-sm font-medium capitalize text-slate-700 dark:text-slate-200">{r.role}</span>
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-navy-100 text-navy-800 dark:bg-blue-900/50 dark:text-blue-300">
+                    {r.count}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Recently Registered Accounts</h3>
+            <div className="space-y-3">
+              {data.recentUsers.map((u) => (
+                <div key={u.id} className="flex items-center justify-between py-2 border-b last:border-0 border-slate-100 dark:border-slate-800">
+                  <div>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">{u.full_name}</p>
+                    <p className="text-xs text-slate-500">{u.email}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs capitalize px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">{u.role}</span>
+                    <StatusBadge status={u.is_active ? 'active' : 'closed'} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 2. WARDEN DASHBOARD
+  if (user.role === 'warden') {
+    const s = data.stats;
+    const modalStudents = wardenModalType === 'inside'
+      ? (data.presentStudents || [])
+      : wardenModalType === 'on_leave'
+        ? (data.onLeaveStudents || [])
+        : [];
+    const modalTitle = wardenModalType === 'inside'
+      ? `Students Inside Hostel (${s.present_students})`
+      : `Students on Approved Leave (${s.on_leave_students})`;
+
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Warden Operations Dashboard</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Daily student presence, fee collections, mess alerts, and service requests</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <StatCard
+            title="Students Inside Hostel"
+            value={s.present_students}
+            subtitle="Click to view student details"
+            icon={CheckCircle2}
+            accent="emerald"
+            onClick={() => setWardenModalType('inside')}
+          />
+          <StatCard
+            title="Students on Approved Leave"
+            value={s.on_leave_students}
+            subtitle="Click to view leave details"
+            icon={CalendarCheck}
+            accent="sky"
+            onClick={() => setWardenModalType('on_leave')}
+          />
+          <StatCard title="Pending Outpass Requests" value={s.pending_outpass} icon={ClipboardList} accent="amber" />
+          <StatCard title="Pending Complaints" value={s.pending_complaints} icon={MessageSquareWarning} accent="rose" />
+          <StatCard title="Fee Collected" value={`₹${s.fee_collected.toLocaleString()}`} subtitle={`Pending: ₹${s.fee_pending.toLocaleString()}`} icon={Receipt} accent="emerald" />
+          <StatCard title="Mess Low-Stock Alerts" value={s.mess_alerts_count} icon={AlertTriangle} accent={s.mess_alerts_count > 0 ? 'rose' : 'navy'} />
+        </div>
+
+        <Modal open={!!wardenModalType} onClose={() => setWardenModalType(null)} title={modalTitle} maxWidth="max-w-4xl">
+          {modalStudents.length === 0 ? (
+            <EmptyState title="No students in this category" subtitle="No matching active student records found." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="text-xs uppercase bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400">
+                  <tr>
+                    <th className="px-3 py-2.5">Student</th>
+                    <th className="px-3 py-2.5">Room / Bed</th>
+                    <th className="px-3 py-2.5">{wardenModalType === 'on_leave' ? 'Approved Leave Dates' : 'Presence'}</th>
+                    <th className="px-3 py-2.5">Latest Gate Activity</th>
+                    <th className="px-3 py-2.5">Linked Parent</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {modalStudents.map((st) => (
+                    <tr key={st.id}>
+                      <td className="px-3 py-3">
+                        <p className="font-semibold text-slate-900 dark:text-white">{st.full_name}</p>
+                        <p className="text-xs text-slate-500">{st.roll_number} • {st.department}</p>
+                      </td>
+                      <td className="px-3 py-3 text-xs">
+                        {st.room_number ? (
+                          <>
+                            <p className="font-medium text-slate-800 dark:text-slate-200">{st.room_number} ({st.block_name})</p>
+                            <p className="text-slate-500">Bed {st.bed_number}</p>
+                          </>
+                        ) : (
+                          <span className="text-slate-400">Unassigned</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-xs">
+                        {wardenModalType === 'on_leave' && st.leave_from ? (
+                          <div>
+                            <p className="font-medium text-sky-700 dark:text-sky-300">{st.leave_type} • {st.leave_destination}</p>
+                            <p className="text-slate-500">{st.leave_from} → {st.leave_to}</p>
+                          </div>
+                        ) : (
+                          <StatusBadge status={st.presence_status} />
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-xs">
+                        {st.last_gate_time ? (
+                          <div>
+                            <StatusBadge status={st.last_gate_action} />
+                            <p className="text-slate-500 mt-1">{st.last_gate_checkpoint} • {st.last_gate_time}</p>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400">No gate logs</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-xs">
+                        {st.parent_name ? (
+                          <div>
+                            <p className="font-medium text-slate-800 dark:text-slate-200">{st.parent_name}</p>
+                            <p className="text-slate-500">{st.parent_relationship}</p>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400">Not linked</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Modal>
+
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Pending Leave / Outpass Requests</h3>
+            {data.recentLeaves.length === 0 ? (
+              <EmptyState title="No pending requests" subtitle="All leave requests have been reviewed." />
+            ) : (
+              <div className="space-y-3">
+                {data.recentLeaves.map((req) => (
+                  <div key={req.id} className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                        {req.student_name} <span className="text-xs font-normal text-slate-500">({req.roll_number})</span>
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5">{req.request_type} • {req.destination}</p>
+                    </div>
+                    <StatusBadge status={req.status} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Mess Inventory Low-Stock Alerts</h3>
+            {data.messAlerts.length === 0 ? (
+              <EmptyState title="Inventory healthy" subtitle="All mess items are above reorder levels." />
+            ) : (
+              <div className="space-y-3">
+                {data.messAlerts.map((item) => (
+                  <div key={item.id} className="p-3 rounded-lg bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-rose-900 dark:text-rose-200">{item.item_name}</p>
+                      <p className="text-xs text-rose-700 dark:text-rose-300">{item.category} • Reorder at {item.reorder_level} {item.unit}</p>
+                    </div>
+                    <span className="text-sm font-bold text-rose-700 dark:text-rose-300">{item.quantity} {item.unit}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 3. STUDENT DASHBOARD
+  if (user.role === 'student') {
+    const s = data.stats;
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Welcome, {user.full_name}</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Roll No: {user.roll_number} • Personal Hostel Overview</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            title="My Room"
+            value={data.room ? data.room.room_number : 'Unassigned'}
+            subtitle={data.room ? `${data.room.block_name} • Bed ${data.room.bed_number}` : 'Contact Admin'}
+            icon={BedDouble}
+            accent="navy"
+            onClick={() => setRoomModalOpen(true)}
+          />
+          <StatCard
+            title="Attendance Rate"
+            value={`${s.attendance_percentage}%`}
+            subtitle={`${s.total_attendance_days} recorded days`}
+            icon={CalendarCheck}
+            accent="emerald"
+            onClick={() => navigate('/attendance')}
+          />
+          <StatCard
+            title="Pending Fee Dues"
+            value={`₹${s.pending_fee_dues.toLocaleString()}`}
+            subtitle={`Paid: ₹${s.total_fee_paid.toLocaleString()}`}
+            icon={Receipt}
+            accent={s.pending_fee_dues > 0 ? 'amber' : 'emerald'}
+            onClick={() => navigate('/fees')}
+          />
+          <StatCard
+            title="Open Requests / Issues"
+            value={`${s.active_leaves} / ${s.open_complaints}`}
+            subtitle="Pending Leaves / Open Complaints"
+            icon={ClipboardList}
+            accent="sky"
+            onClick={() => navigate('/complaints')}
+          />
+        </div>
+
+        <Modal open={roomModalOpen} onClose={() => setRoomModalOpen(false)} title="My Allocated Room Details">
+          {!data.room ? (
+            <EmptyState title="No room assigned" subtitle="Please contact the hostel administrator for room allocation." />
+          ) : (
+            <div className="space-y-3 text-sm">
+              <div className="grid grid-cols-2 gap-3 p-4 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                <div>
+                  <p className="text-xs text-slate-500">Room Number</p>
+                  <p className="font-bold text-slate-900 dark:text-white">{data.room.room_number}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Block & Floor</p>
+                  <p className="font-semibold">{data.room.block_name} • Floor {data.room.floor_number}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Room Type</p>
+                  <p className="font-semibold">{data.room.room_type}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Bed Number</p>
+                  <p className="font-semibold text-navy-800 dark:text-blue-300">{data.room.bed_number}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Allocated Date</p>
+                  <p className="font-medium">{data.room.allocated_date}</p>
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-slate-500 mb-1">Amenities</p>
+                <p className="text-slate-700 dark:text-slate-300">{data.room.amenities || 'Standard Hostel Amenities'}</p>
+              </div>
+            </div>
+          )}
+        </Modal>
+
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Recent Leave & Outpass Status</h3>
+            {data.latestRequests.length === 0 ? (
+              <EmptyState title="No leave requests" />
+            ) : (
+              <div className="space-y-3">
+                {data.latestRequests.map((r) => (
+                  <div key={r.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                    <div>
+                      <p className="text-sm font-medium text-slate-900 dark:text-white">{r.request_type} – {r.destination}</p>
+                      <p className="text-xs text-slate-500">{r.from_datetime} → {r.to_datetime}</p>
+                    </div>
+                    <StatusBadge status={r.status} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Latest Hostel Notices</h3>
+            {data.latestNotices.length === 0 ? (
+              <EmptyState title="No notices" />
+            ) : (
+              <div className="space-y-3">
+                {data.latestNotices.map((n) => (
+                  <div key={n.id} className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white">{n.title}</p>
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-navy-100 text-navy-800 dark:bg-blue-900/40 dark:text-blue-300">
+                        {n.category}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 line-clamp-2">{n.content}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 4. PARENT DASHBOARD (STRICTLY READ-ONLY)
+  if (user.role === 'parent') {
+    const st = data.linkedStudent;
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Parent Monitoring Portal (Read-Only)</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Real-time presence, gate entry/exit updates, and approved leaves for your ward</p>
+        </div>
+
+        {!st ? (
+          <div className="card p-8">
+            <EmptyState title="No linked student found" subtitle="Please contact the hostel administrator to link your parent account to your student." />
+          </div>
+        ) : (
+          <>
+            <div className="card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Linked Student Profile</p>
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-1">{st.full_name}</h2>
+                <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
+                  Roll No: {st.roll_number} • {st.department} (Year {st.year_of_study})
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Room: {st.room_number ? `${st.room_number} (${st.block_name}, Bed ${st.bed_number})` : 'Unassigned'}
+                </p>
+              </div>
+              <div className="flex flex-col sm:items-end gap-1.5">
+                <span className="text-xs text-slate-500">Current Presence Status</span>
+                <StatusBadge status={st.presence_status} />
+              </div>
+            </div>
+
+            <div className="grid lg:grid-cols-2 gap-6">
+              <div className="card p-5">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Latest Gate Entry / Exit Logs</h3>
+                {data.gateLogs.length === 0 ? (
+                  <EmptyState title="No gate logs recorded" />
+                ) : (
+                  <div className="space-y-3">
+                    {data.gateLogs.map((g) => (
+                      <div key={g.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                        <div>
+                          <p className="text-sm font-medium text-slate-900 dark:text-white">{g.checkpoint_name}</p>
+                          <p className="text-xs text-slate-500">{g.purpose || 'Standard checkpoint'} • {g.log_time}</p>
+                        </div>
+                        <StatusBadge status={g.action_type} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="card p-5">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Approved Leave Requests</h3>
+                {data.approvedLeaves.length === 0 ? (
+                  <EmptyState title="No approved leaves" />
+                ) : (
+                  <div className="space-y-3">
+                    {data.approvedLeaves.map((l) => (
+                      <div key={l.id} className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-semibold text-slate-900 dark:text-white">{l.request_type} – {l.destination}</p>
+                          <StatusBadge status="approved" />
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1">{l.from_datetime} → {l.to_datetime}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  // 5. SECURITY STAFF DASHBOARD (GATE CONSOLE)
+  if (user.role === 'security') {
+    const s = data.stats;
+    const filtered = secStudents.filter((st) =>
+      `${st.full_name} ${st.roll_number} ${st.room_number || ''}`.toLowerCase().includes(secSearch.toLowerCase())
+    );
+
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Security Gate Console</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Search students, record gate entry/exit, and monitor live campus presence</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard title="Students Inside" value={s.students_inside} icon={ShieldCheck} accent="emerald" />
+          <StatCard title="Students Outside / Leave" value={s.students_outside} icon={LogOut} accent="amber" />
+          <StatCard title="Recent Entries" value={s.recent_entries_count} subtitle="View checkpoint logs" icon={LogIn} accent="sky" onClick={() => navigate('/gate-logs')} />
+          <StatCard title="Recent Exits" value={s.recent_exits_count} subtitle="View checkpoint logs" icon={LogOut} accent="rose" onClick={() => navigate('/gate-logs')} />
+        </div>
+
+        <div className="card p-5 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search student by name, roll number, or room..."
+                value={secSearch}
+                onChange={(e) => setSecSearch(e.target.value)}
+                className="input-field pl-10"
+              />
+            </div>
+            <div className="flex gap-2">
+              <select
+                value={secCheckpoint}
+                onChange={(e) => setSecCheckpoint(e.target.value)}
+                className="input-field w-40"
+              >
+                <option value="Main Gate">Main Gate</option>
+                <option value="North Gate">North Gate</option>
+                <option value="Hostel Block A">Hostel Block A</option>
+              </select>
+              <input
+                type="text"
+                placeholder="Purpose / Notes (optional)"
+                value={secPurpose}
+                onChange={(e) => setSecPurpose(e.target.value)}
+                className="input-field w-52"
+              />
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="text-xs uppercase bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400">
+                <tr>
+                  <th className="px-4 py-3">Roll No</th>
+                  <th className="px-4 py-3">Student Name</th>
+                  <th className="px-4 py-3">Room</th>
+                  <th className="px-4 py-3">Presence</th>
+                  <th className="px-4 py-3 text-right">Gate Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filtered.map((st) => (
+                  <tr key={st.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <td className="px-4 py-3 font-medium">{st.roll_number}</td>
+                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{st.full_name}</td>
+                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{st.room_number || '—'}</td>
+                    <td className="px-4 py-3"><StatusBadge status={st.presence_status} /></td>
+                    <td className="px-4 py-3 text-right space-x-2">
+                      {st.presence_status === 'inside' ? (
+                        <button
+                          disabled={secSubmitting === st.id}
+                          onClick={() => handleGateAction(st.id, 'exit')}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold disabled:opacity-50"
+                        >
+                          <LogOut className="w-3.5 h-3.5" /> Exit
+                        </button>
+                      ) : (
+                        <button
+                          disabled={secSubmitting === st.id}
+                          onClick={() => handleGateAction(st.id, 'entry')}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold disabled:opacity-50"
+                        >
+                          <LogIn className="w-3.5 h-3.5" /> Entry
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}
