@@ -23,7 +23,7 @@ router.get('/', authorize('admin', 'warden'), async (req, res, next) => {
 });
 
 // POST /api/rooms
-router.post('/', authorize('admin'), async (req, res, next) => {
+router.post('/', authorize('admin', 'warden'), async (req, res, next) => {
   try {
     const { room_number, block_name, floor_number, room_type, capacity, monthly_fee, amenities, status } = req.body;
     if (!room_number || !capacity || Number(capacity) <= 0) {
@@ -40,7 +40,7 @@ router.post('/', authorize('admin'), async (req, res, next) => {
 });
 
 // PUT /api/rooms/:id
-router.put('/:id', authorize('admin'), async (req, res, next) => {
+router.put('/:id', authorize('admin', 'warden'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const { block_name, floor_number, room_type, capacity, monthly_fee, amenities, status } = req.body;
@@ -90,7 +90,7 @@ router.get('/allocations', authorize('admin', 'warden'), async (req, res, next) 
 });
 
 // POST /api/rooms/allocate
-router.post('/allocate', authorize('admin'), async (req, res, next) => {
+router.post('/allocate', authorize('admin', 'warden'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const { room_id, student_id, bed_number } = req.body;
@@ -142,7 +142,7 @@ router.post('/allocate', authorize('admin'), async (req, res, next) => {
 });
 
 // POST /api/rooms/vacate/:allocationId
-router.post('/vacate/:allocationId', authorize('admin'), async (req, res, next) => {
+router.post('/vacate/:allocationId', authorize('admin', 'warden'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const { allocationId } = req.params;

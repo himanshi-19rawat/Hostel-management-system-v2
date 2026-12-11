@@ -20,6 +20,7 @@ const ROLE_NAV = {
   ],
   warden: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/admin/rooms', label: 'Rooms & Allocations', icon: BedDouble },
     { to: '/attendance', label: 'Attendance Register', icon: CalendarCheck },
     { to: '/fees', label: 'Fees & Invoices', icon: Receipt },
     { to: '/requests', label: 'Leave & Outpass', icon: ClipboardList },
@@ -82,18 +83,18 @@ export default function Layout({ children }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen bg-navy-900 text-slate-100 flex flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:translate-x-0 shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen overflow-hidden bg-navy-900 text-slate-100 flex flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:translate-x-0 shrink-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-navy-700/70">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-navy-700/70 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-blue-600 text-white">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
               <h1 className="text-sm font-bold tracking-tight text-white leading-tight">TQM Q03 Hostel</h1>
-              <p className="text-[11px] text-slate-300">{ROLE_LABELS[user?.role]}</p>
+              <p className="text-[11px] text-slate-300">{user?.designation || ROLE_LABELS[user?.role]}</p>
             </div>
           </div>
           <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-slate-300 hover:text-white">
@@ -101,7 +102,7 @@ export default function Layout({ children }) {
           </button>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        <nav className="flex-1 min-h-0 px-3 py-4 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -124,10 +125,13 @@ export default function Layout({ children }) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-navy-700/70">
+        <div className="p-4 border-t border-navy-700/70 shrink-0 bg-navy-900">
           <div className="px-3 py-2 rounded-lg bg-navy-800/80 mb-3">
             <p className="text-xs font-semibold text-white truncate">{user?.full_name}</p>
-            <p className="text-[11px] text-slate-300 truncate">{user?.email}</p>
+            <p className="text-[11px] text-blue-300 font-medium truncate">
+              {user?.designation || (user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : '')}
+            </p>
+            <p className="text-[11px] text-slate-400 truncate">{user?.email}</p>
           </div>
           <button
             onClick={handleLogout}
@@ -161,7 +165,7 @@ export default function Layout({ children }) {
 
           <div className="flex items-center gap-2 sm:gap-3">
             <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-navy-50 text-navy-800 dark:bg-slate-800 dark:text-blue-300 capitalize">
-              {user?.role}
+              {user?.designation || user?.role}
             </span>
             <button
               onClick={toggleTheme}

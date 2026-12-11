@@ -26,8 +26,10 @@ export default function FeesPage() {
 
   const [invModal, setInvModal] = useState(false);
   const [payModal, setPayModal] = useState(null);
+  const [studentSearch, setStudentSearch] = useState('');
 
   const createEmptyInvoice = () => ({
+    target_type: 'individual',
     student_id: '',
     fee_type: 'Hostel Rent',
     billing_month: getCurrentBillingMonth(),
@@ -68,14 +70,19 @@ export default function FeesPage() {
       showToast('Please enter a valid positive amount.', 'error');
       return;
     }
+    if (invForm.target_type === 'individual' && !invForm.student_id) {
+      showToast('Please select a student from the list.', 'error');
+      return;
+    }
     try {
-      await api.post('/fees', { ...invForm, amount_due: amt });
-      showToast('Fee invoice created successfully');
+      const res = await api.post('/fees/bulk-request', { ...invForm, amount_due: amt });
+      showToast(res.data.message);
       setInvModal(false);
       setInvForm(createEmptyInvoice());
+      setStudentSearch('');
       loadData();
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to create invoice', 'error');
+      showToast(err.response?.data?.message || 'Failed to send fee request', 'error');
     }
   };
 
@@ -110,11 +117,12 @@ export default function FeesPage() {
           <button
             onClick={() => {
               setInvForm(createEmptyInvoice());
+              setStudentSearch('');
               setInvModal(true);
             }}
             className="btn-primary"
           >
-            <Plus className="w-4 h-4" /> Create Invoice
+            <Plus className="w-4 h-4" /> Send Fee Request
           </button>
         )}
       </div>
@@ -232,18 +240,63 @@ export default function FeesPage() {
         )}
       </div>
 
-      {/* Create Invoice Modal */}
-      <Modal open={invModal} onClose={() => setInvModal(false)} title="Create Fee Invoice">
+      {/* Create / Bulk Fee Request Modal */}
+      <Modal open={invModal} onClose={() => setInvModal(false)} title="Send Fee Payment Request">
         <form onSubmit={handleCreateInvoice} className="space-y-3">
           <div>
-            <label className="block text-xs font-semibold mb-1">Student</label>
-            <select required className="input-field" value={invForm.student_id} onChange={(e) => setInvForm({ ...invForm, student_id: e.target.value })}>
-              <option value="">-- Select Student --</option>
-              {students.map((s) => (
-                <option key={s.id} value={s.id}>{s.full_name} ({s.roll_number})</option>
-              ))}
-            </select>
+            <label className="block text-xs font-semibold mb-1.5">Target Recipients</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setInvForm({ ...invForm, target_type: 'all', student_id: '' })}
+                className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-colors ${
+                  invForm.target_type === 'all'
+                    ? 'bg-navy-800 text-white border-navy-800 dark:bg-blue-600 dark:border-blue-600'
+                    : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                All Students ({students.filter((s) => s.is_active === 1).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setInvForm({ ...invForm, target_type: 'individual' })}
+                className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-colors ${
+                  invForm.target_type === 'individual'
+                    ? 'bg-navy-800 text-white border-navy-800 dark:bg-blue-600 dark:border-blue-600'
+                    : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                Individual Student
+              </button>
+            </div>
           </div>
+
+          {invForm.target_type === 'individual' && (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold">Search & Select Student</label>
+              <input
+                type="text"
+                placeholder="Search student by name or roll number..."
+                className="input-field"
+                value={studentSearch}
+                onChange={(e) => setStudentSearch(e.target.value)}
+              />
+              <select
+                required
+                className="input-field"
+                value={invForm.student_id}
+                onChange={(e) => setInvForm({ ...invForm, student_id: e.target.value })}
+              >
+                <option value="">-- Select Student --</option>
+                {students
+                  .filter((s) => `${s.full_name} ${s.roll_number}`.toLowerCase().includes(studentSearch.toLowerCase()))
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>{s.full_name} ({s.roll_number})</option>
+                  ))}
+              </select>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold mb-1">Fee Type</label>
@@ -255,7 +308,7 @@ export default function FeesPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Billing Month</label>
+              <label className="block text-xs font-semibold mb-1">Billing Period</label>
               <input required className="input-field" value={invForm.billing_month} onChange={(e) => setInvForm({ ...invForm, billing_month: e.target.value })} />
             </div>
           </div>
@@ -280,7 +333,9 @@ export default function FeesPage() {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setInvModal(false)} className="btn-secondary">Cancel</button>
-            <button type="submit" className="btn-primary">Generate Invoice</button>
+            <button type="submit" className="btn-primary">
+              {invForm.target_type === 'all' ? 'Send to All Students' : 'Send to Student'}
+            </button>
           </div>
         </form>
       </Modal>

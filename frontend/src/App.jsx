@@ -38,7 +38,7 @@ function AppRoutes() {
       {/* Admin Routes */}
       <Route path="/admin/users" element={<ProtectedRoute roles={['admin']}><UsersPage /></ProtectedRoute>} />
       <Route path="/admin/students" element={<ProtectedRoute roles={['admin']}><StudentsPage /></ProtectedRoute>} />
-      <Route path="/admin/rooms" element={<ProtectedRoute roles={['admin']}><RoomsPage /></ProtectedRoute>} />
+      <Route path="/admin/rooms" element={<ProtectedRoute roles={['admin', 'warden']}><RoomsPage /></ProtectedRoute>} />
       <Route path="/admin/settings" element={<ProtectedRoute roles={['admin']}><SettingsPage /></ProtectedRoute>} />
 
       {/* Shared / Role-Scoped Operational Modules */}

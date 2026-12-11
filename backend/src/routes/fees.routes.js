@@ -95,6 +95,72 @@ router.post('/', authorize('warden', 'admin'), async (req, res, next) => {
   }
 });
 
+// POST /api/fees/bulk-request - Send fee payment request to All Students or an Individual Student (prevents duplicates)
+router.post('/bulk-request', authorize('warden', 'admin'), async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const { target_type, student_id, fee_type, billing_month, amount_due, due_date, description } = req.body;
+    const amt = Number(amount_due);
+    if (!['all', 'individual'].includes(target_type)) {
+      return res.status(400).json({ success: false, message: "target_type must be 'all' or 'individual'." });
+    }
+    if (!billing_month || !amt || amt <= 0 || !due_date) {
+      return res.status(400).json({ success: false, message: 'Billing period, positive amount, and due date are required.' });
+    }
+    if (target_type === 'individual' && !student_id) {
+      return res.status(400).json({ success: false, message: 'Please select a student for an individual fee request.' });
+    }
+
+    await conn.beginTransaction();
+
+    let targetStudentIds = [];
+    if (target_type === 'individual') {
+      targetStudentIds = [Number(student_id)];
+    } else {
+      const [activeStudents] = await conn.query(
+        'SELECT sp.id FROM student_profiles sp JOIN users u ON sp.user_id = u.id WHERE u.is_active = 1'
+      );
+      targetStudentIds = activeStudents.map((s) => s.id);
+    }
+
+    const finalFeeType = fee_type || 'Hostel Rent';
+    let createdCount = 0;
+    let skippedCount = 0;
+
+    for (const sId of targetStudentIds) {
+      const [dup] = await conn.query(
+        'SELECT id FROM fee_records WHERE student_id = ? AND fee_type = ? AND billing_month = ?',
+        [sId, finalFeeType, billing_month.trim()]
+      );
+      if (dup.length) {
+        skippedCount++;
+        continue;
+      }
+      const invNo = `INV-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+      await conn.query(
+        `INSERT INTO fee_records (student_id, invoice_number, fee_type, billing_month, amount_due, amount_paid, due_date, status, description, created_by)
+         VALUES (?, ?, ?, ?, ?, 0.00, ?, 'pending', ?, ?)`,
+        [sId, invNo, finalFeeType, billing_month.trim(), amt, due_date, description || `${finalFeeType} - ${billing_month.trim()}`, req.user.id]
+      );
+      createdCount++;
+    }
+
+    await conn.commit();
+    res.status(201).json({
+      success: true,
+      message: createdCount > 0
+        ? `Fee request sent to ${createdCount} student(s)${skippedCount > 0 ? ` (${skippedCount} already billed skipped)` : ''}.`
+        : 'All selected students already have an invoice for this fee type and billing period.',
+      data: { created_count: createdCount, skipped_count: skippedCount }
+    });
+  } catch (err) {
+    await conn.rollback();
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
 // POST /api/fees/:id/pay - Record a fee payment and update balance
 router.post('/:id/pay', authorize('warden', 'admin'), async (req, res, next) => {
   const conn = await pool.getConnection();

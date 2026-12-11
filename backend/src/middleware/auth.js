@@ -15,7 +15,7 @@ async function authenticate(req, res, next) {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     const [rows] = await pool.query(
-      'SELECT id, full_name, email, role, phone, is_active FROM users WHERE id = ?',
+      'SELECT id, full_name, email, role, designation, phone, is_active FROM users WHERE id = ?',
       [decoded.id]
     );
 

@@ -31,6 +31,7 @@ CREATE TABLE users (
     email VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     role ENUM('admin', 'warden', 'student', 'parent', 'security') NOT NULL,
+    designation VARCHAR(60) DEFAULT NULL,
     phone VARCHAR(25) DEFAULT NULL,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
     last_login DATETIME DEFAULT NULL,

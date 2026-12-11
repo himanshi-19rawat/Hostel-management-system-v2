@@ -135,9 +135,14 @@ export default function DashboardPage() {
 
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Warden Operations Dashboard</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Daily student presence, fee collections, mess alerts, and service requests</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 dark:text-white">Warden Operations Dashboard</h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">Daily student presence, fee collections, mess alerts, and service requests</p>
+          </div>
+          <span className="inline-flex items-center self-start px-3 py-1 rounded-full text-xs font-semibold bg-navy-100 text-navy-800 dark:bg-blue-900/50 dark:text-blue-300">
+            {user.designation || 'Warden'}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

@@ -13,7 +13,7 @@ export default function UsersPage() {
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
 
-  const [form, setForm] = useState({ full_name: '', email: '', password: 'Password@123', role: 'warden', phone: '' });
+  const [form, setForm] = useState({ full_name: '', email: '', password: 'Password@123', role: 'warden', designation: 'Normal Warden', phone: '' });
   const [phoneError, setPhoneError] = useState('');
 
   const sanitizeTenDigits = (val) => val.replace(/\D/g, '').slice(0, 10);
@@ -48,7 +48,7 @@ export default function UsersPage() {
       await api.post('/admin/users', form);
       showToast('User account created successfully');
       setModalOpen(false);
-      setForm({ full_name: '', email: '', password: 'Password@123', role: 'warden', phone: '' });
+      setForm({ full_name: '', email: '', password: 'Password@123', role: 'warden', designation: 'Normal Warden', phone: '' });
       fetchUsers();
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to create user', 'error');
@@ -62,6 +62,16 @@ export default function UsersPage() {
       fetchUsers();
     } catch (err) {
       showToast(err.response?.data?.message || 'Action failed', 'error');
+    }
+  };
+
+  const updateDesignation = async (id, designation) => {
+    try {
+      const res = await api.patch(`/admin/users/${id}/designation`, { designation });
+      showToast(res.data.message);
+      fetchUsers();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to update designation', 'error');
     }
   };
 
@@ -129,7 +139,19 @@ export default function UsersPage() {
                     <tr key={u.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                       <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{u.full_name}</td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{u.email}</td>
-                      <td className="px-4 py-3 capitalize">{u.role}</td>
+                      <td className="px-4 py-3">
+                        <span className="capitalize">{u.role}</span>
+                        {u.role === 'warden' && (
+                          <select
+                            value={u.designation || 'Normal Warden'}
+                            onChange={(e) => updateDesignation(u.id, e.target.value)}
+                            className="ml-2 input-field w-36 py-0.5 px-2 text-xs inline-block"
+                          >
+                            <option value="Normal Warden">Normal Warden</option>
+                            <option value="Head Warden">Head Warden</option>
+                          </select>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-slate-500">{u.phone || '—'}</td>
                       <td className="px-4 py-3"><StatusBadge status={u.is_active ? 'active' : 'closed'} /></td>
                       <td className="px-4 py-3 text-right">
@@ -191,6 +213,15 @@ export default function UsersPage() {
               {phoneError && <p className="text-xs text-rose-600 mt-1">{phoneError}</p>}
             </div>
           </div>
+          {form.role === 'warden' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Warden Designation</label>
+              <select className="input-field" value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })}>
+                <option value="Normal Warden">Normal Warden</option>
+                <option value="Head Warden">Head Warden</option>
+              </select>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Initial Password</label>
             <input type="password" required className="input-field" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />

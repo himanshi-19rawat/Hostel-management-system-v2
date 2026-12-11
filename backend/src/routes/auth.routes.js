@@ -15,7 +15,7 @@ router.post('/login', async (req, res, next) => {
     }
 
     const [rows] = await pool.query(
-      'SELECT id, full_name, email, password_hash, role, phone, is_active FROM users WHERE email = ?',
+      'SELECT id, full_name, email, password_hash, role, designation, phone, is_active FROM users WHERE email = ?',
       [email.trim().toLowerCase()]
     );
 
@@ -59,6 +59,7 @@ router.post('/login', async (req, res, next) => {
         full_name: user.full_name,
         email: user.email,
         role: user.role,
+        designation: user.designation,
         phone: user.phone,
         student_id: studentId,
         roll_number: rollNumber

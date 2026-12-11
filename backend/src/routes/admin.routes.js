@@ -15,7 +15,7 @@ router.use(authenticate);
 router.get('/users', authorize('admin'), async (req, res, next) => {
   try {
     const { role, search } = req.query;
-    let sql = 'SELECT id, full_name, email, role, phone, is_active, last_login, created_at FROM users WHERE 1=1';
+    let sql = 'SELECT id, full_name, email, role, designation, phone, is_active, last_login, created_at FROM users WHERE 1=1';
     const params = [];
 
     if (role && role !== 'all') {
@@ -39,7 +39,7 @@ router.get('/users', authorize('admin'), async (req, res, next) => {
 // POST /api/admin/users
 router.post('/users', authorize('admin'), async (req, res, next) => {
   try {
-    const { full_name, email, password, role, phone } = req.body;
+    const { full_name, email, password, role, designation, phone } = req.body;
     if (!full_name || !email || !password || !role) {
       return res.status(400).json({ success: false, message: 'full_name, email, password, and role are required.' });
     }
@@ -51,17 +51,40 @@ router.post('/users', authorize('admin'), async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Phone number must be exactly 10 digits.' });
     }
 
+    const finalDesignation = role === 'warden'
+      ? (['Normal Warden', 'Head Warden'].includes(designation) ? designation : 'Normal Warden')
+      : null;
+
     const hash = await bcrypt.hash(password, 10);
     const [result] = await pool.query(
-      'INSERT INTO users (full_name, email, password_hash, role, phone) VALUES (?, ?, ?, ?, ?)',
-      [full_name.trim(), email.trim().toLowerCase(), hash, role, String(phone).trim()]
+      'INSERT INTO users (full_name, email, password_hash, role, designation, phone) VALUES (?, ?, ?, ?, ?, ?)',
+      [full_name.trim(), email.trim().toLowerCase(), hash, role, finalDesignation, String(phone).trim()]
     );
 
     res.status(201).json({
       success: true,
       message: 'User account created successfully.',
-      data: { id: result.insertId, full_name, email, role, phone, is_active: 1 }
+      data: { id: result.insertId, full_name, email, role, designation: finalDesignation, phone, is_active: 1 }
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PATCH /api/admin/users/:id/designation - Update Warden designation
+router.patch('/users/:id/designation', authorize('admin'), async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { designation } = req.body;
+    if (!['Normal Warden', 'Head Warden'].includes(designation)) {
+      return res.status(400).json({ success: false, message: "Designation must be 'Normal Warden' or 'Head Warden'." });
+    }
+    const [[user]] = await pool.query("SELECT id, role FROM users WHERE id = ? AND role = 'warden'", [id]);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Warden user not found.' });
+    }
+    await pool.query('UPDATE users SET designation = ? WHERE id = ?', [designation, id]);
+    res.json({ success: true, message: `Warden designation updated to ${designation}.` });
   } catch (err) {
     next(err);
   }
