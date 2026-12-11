@@ -22,7 +22,7 @@ const app = express();
 
 app.use(helmet());
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  origin: process.env.CLIENT_URL || 'http://localhost:9999',
   credentials: true
 }));
 app.use(express.json());
@@ -50,7 +50,9 @@ app.use('/api/tqm', tqmRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-const PORT = Number(process.env.PORT) || 5000;
+const portArgIdx = process.argv.indexOf('--port');
+const cliPort = portArgIdx !== -1 ? Number(process.argv[portArgIdx + 1]) : null;
+const PORT = cliPort || Number(process.env.PORT) || 8888;
 app.listen(PORT, () => {
   console.log(`TQM Q03 Hostel API Server running on http://localhost:${PORT}`);
 });
