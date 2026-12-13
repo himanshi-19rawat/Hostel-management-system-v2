@@ -5,6 +5,79 @@ const { authenticate, authorize } = require('../middleware/auth');
 const router = express.Router();
 router.use(authenticate);
 
+// GET /api/mess/menu - Weekly mess menu (accessible by all authenticated roles)
+router.get('/menu', async (req, res, next) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT * FROM mess_menus
+      ORDER BY FIELD(day_of_week, 'Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'),
+               FIELD(meal_type, 'Breakfast','Lunch','Snacks','Dinner')
+    `);
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/mess/menu - Add or update a meal in the weekly mess menu (Warden / Admin)
+router.put('/menu', authorize('warden', 'admin'), async (req, res, next) => {
+  try {
+    const { day_of_week, meal_type, menu_items } = req.body;
+    if (!day_of_week || !meal_type || !menu_items) {
+      return res.status(400).json({ success: false, message: 'day_of_week, meal_type, and menu_items are required.' });
+    }
+    await pool.query(
+      `INSERT INTO mess_menus (day_of_week, meal_type, menu_items, updated_by)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE menu_items = VALUES(menu_items), updated_by = VALUES(updated_by)`,
+      [day_of_week, meal_type, menu_items.trim(), req.user.id]
+    );
+    res.json({ success: true, message: `${day_of_week} ${meal_type} menu updated.` });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/mess/feedback - Warden/Admin see all, Student sees own
+router.get('/feedback', authorize('admin', 'warden', 'student'), async (req, res, next) => {
+  try {
+    let sql = `
+      SELECT mf.*, sp.roll_number, u.full_name AS student_name
+      FROM mess_feedback mf
+      JOIN student_profiles sp ON mf.student_id = sp.id
+      JOIN users u ON sp.user_id = u.id
+    `;
+    const params = [];
+    if (req.user.role === 'student') {
+      sql += ' WHERE mf.student_id = ?';
+      params.push(req.user.student_id);
+    }
+    sql += ' ORDER BY mf.created_at DESC LIMIT 60';
+    const [rows] = await pool.query(sql, params);
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/mess/feedback - Student submits food feedback
+router.post('/feedback', authorize('student'), async (req, res, next) => {
+  try {
+    const { meal_type, rating, comments, meal_date } = req.body;
+    const numRating = Number(rating);
+    if (!numRating || numRating < 1 || numRating > 5) {
+      return res.status(400).json({ success: false, message: 'Rating between 1 and 5 is required.' });
+    }
+    const [result] = await pool.query(
+      'INSERT INTO mess_feedback (student_id, meal_date, meal_type, rating, comments) VALUES (?, ?, ?, ?, ?)',
+      [req.user.student_id, meal_date || new Date().toISOString().split('T')[0], meal_type || 'Lunch', numRating, comments || null]
+    );
+    res.status(201).json({ success: true, message: 'Food feedback submitted! Thank you.', data: { id: result.insertId } });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/mess/suppliers - Distinct existing suppliers
 router.get('/suppliers', authorize('admin', 'warden'), async (req, res, next) => {
   try {

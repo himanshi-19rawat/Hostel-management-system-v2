@@ -13,11 +13,12 @@ export default function ComplaintsPage() {
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const statusFilter = searchParams.get('status') || 'all';
+  const kindFilter = searchParams.get('kind') || 'all';
 
   const [submitModal, setSubmitModal] = useState(false);
   const [resolveModal, setResolveModal] = useState(null);
 
-  const [form, setForm] = useState({ category: 'Electrical', title: '', description: '', priority: 'medium' });
+  const [form, setForm] = useState({ category: 'Electrical', request_kind: 'complaint', asset_location: '', title: '', description: '', priority: 'medium' });
   const [resForm, setResForm] = useState({ status: 'in_progress', resolution_notes: '' });
 
   const isStaff = ['admin', 'warden'].includes(user?.role);
@@ -25,7 +26,7 @@ export default function ComplaintsPage() {
   const loadComplaints = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/complaints', { params: { status: statusFilter } });
+      const res = await api.get('/complaints', { params: { status: statusFilter, kind: kindFilter !== 'all' ? kindFilter : undefined } });
       setComplaints(res.data.data);
     } catch {
       showToast('Failed to load complaints', 'error');
@@ -36,7 +37,7 @@ export default function ComplaintsPage() {
 
   useEffect(() => {
     loadComplaints();
-  }, [statusFilter]);
+  }, [statusFilter, kindFilter]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -80,8 +81,31 @@ export default function ComplaintsPage() {
       </div>
 
       <div className="card">
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800">
-          <select value={statusFilter} onChange={(e) => setSearchParams(e.target.value === 'all' ? {} : { status: e.target.value })} className="input-field w-44">
+        <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-3">
+          {[
+            { key: 'all', label: 'All' },
+            { key: 'complaint', label: 'Complaints' },
+            { key: 'maintenance', label: 'Maintenance Requests' }
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => {
+                const next = new URLSearchParams(searchParams);
+                if (tab.key === 'all') next.delete('kind');
+                else next.set('kind', tab.key);
+                setSearchParams(next);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${kindFilter === tab.key ? 'bg-navy-800 text-white dark:bg-blue-600' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+            >
+              {tab.label}
+            </button>
+          ))}
+          <select value={statusFilter} onChange={(e) => {
+            const next = new URLSearchParams(searchParams);
+            if (e.target.value === 'all') next.delete('status');
+            else next.set('status', e.target.value);
+            setSearchParams(next);
+          }} className="input-field w-40 ml-auto">
             <option value="all">All Status</option>
             <option value="open">Open</option>
             <option value="in_progress">In Progress</option>
@@ -134,6 +158,19 @@ export default function ComplaintsPage() {
       {/* Submit Complaint Modal */}
       <Modal open={submitModal} onClose={() => setSubmitModal(false)} title="Submit Hostel Complaint">
         <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Request Type</label>
+              <select className="input-field" value={form.request_kind} onChange={(e) => setForm({ ...form, request_kind: e.target.value })}>
+                <option value="complaint">Complaint</option>
+                <option value="maintenance">Maintenance Request</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Location (Room / Block)</label>
+              <input placeholder="e.g., Block A - A-101" className="input-field" value={form.asset_location} onChange={(e) => setForm({ ...form, asset_location: e.target.value })} />
+            </div>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold mb-1">Category</label>

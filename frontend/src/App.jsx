@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
+import { SocketProvider } from './context/SocketContext';
 import Layout from './components/Layout';
 import { LoadingSpinner } from './components/UI';
 
@@ -16,9 +17,17 @@ import FeesPage from './pages/FeesPage';
 import RequestsPage from './pages/RequestsPage';
 import GateLogsPage from './pages/GateLogsPage';
 import MessPage from './pages/MessPage';
+import MessMenuPage from './pages/MessMenuPage';
 import ComplaintsPage from './pages/ComplaintsPage';
 import NoticesPage from './pages/NoticesPage';
 import TqmPage from './pages/TqmPage';
+import InventoryPage from './pages/InventoryPage';
+import VisitorsPage from './pages/VisitorsPage';
+import SosAlertsPage from './pages/SosAlertsPage';
+import QrScannerPage from './pages/QrScannerPage';
+import IdCardPage from './pages/IdCardPage';
+import PerformancePage from './pages/PerformancePage';
+import SearchPage from './pages/SearchPage';
 
 function ProtectedRoute({ children, roles }) {
   const { user, loading } = useAuth();
@@ -41,15 +50,23 @@ function AppRoutes() {
       <Route path="/admin/rooms" element={<ProtectedRoute roles={['admin', 'warden']}><RoomsPage /></ProtectedRoute>} />
       <Route path="/admin/settings" element={<ProtectedRoute roles={['admin']}><SettingsPage /></ProtectedRoute>} />
 
-      {/* Shared / Role-Scoped Operational Modules */}
-      <Route path="/attendance" element={<ProtectedRoute roles={['admin', 'warden', 'student']}><AttendancePage /></ProtectedRoute>} />
-      <Route path="/fees" element={<ProtectedRoute roles={['admin', 'warden', 'student']}><FeesPage /></ProtectedRoute>} />
-      <Route path="/requests" element={<ProtectedRoute roles={['admin', 'warden', 'student', 'parent']}><RequestsPage /></ProtectedRoute>} />
+      {/* Upgraded & New Operational Modules */}
+      <Route path="/attendance" element={<ProtectedRoute roles={['admin', 'warden', 'student', 'parent']}><AttendancePage /></ProtectedRoute>} />
+      <Route path="/fees" element={<ProtectedRoute roles={['admin', 'warden', 'student', 'parent']}><FeesPage /></ProtectedRoute>} />
+      <Route path="/requests" element={<ProtectedRoute roles={['admin', 'warden', 'student', 'parent', 'security']}><RequestsPage /></ProtectedRoute>} />
       <Route path="/gate-logs" element={<ProtectedRoute roles={['admin', 'warden', 'parent', 'security', 'student']}><GateLogsPage /></ProtectedRoute>} />
       <Route path="/mess" element={<ProtectedRoute roles={['admin', 'warden']}><MessPage /></ProtectedRoute>} />
+      <Route path="/mess-menu" element={<ProtectedRoute roles={['admin', 'warden', 'student']}><MessMenuPage /></ProtectedRoute>} />
       <Route path="/complaints" element={<ProtectedRoute roles={['admin', 'warden', 'student']}><ComplaintsPage /></ProtectedRoute>} />
       <Route path="/notices" element={<ProtectedRoute><NoticesPage /></ProtectedRoute>} />
       <Route path="/tqm" element={<ProtectedRoute roles={['admin', 'warden']}><TqmPage /></ProtectedRoute>} />
+      <Route path="/inventory" element={<ProtectedRoute roles={['admin', 'warden']}><InventoryPage /></ProtectedRoute>} />
+      <Route path="/visitors" element={<ProtectedRoute roles={['admin', 'warden', 'security', 'parent', 'student']}><VisitorsPage /></ProtectedRoute>} />
+      <Route path="/sos" element={<ProtectedRoute roles={['admin', 'warden', 'security', 'student', 'parent']}><SosAlertsPage /></ProtectedRoute>} />
+      <Route path="/qr-scanner" element={<ProtectedRoute roles={['admin', 'warden', 'security']}><QrScannerPage /></ProtectedRoute>} />
+      <Route path="/id-card" element={<ProtectedRoute roles={['admin', 'warden', 'student']}><IdCardPage /></ProtectedRoute>} />
+      <Route path="/performance" element={<ProtectedRoute roles={['admin', 'warden', 'student', 'parent']}><PerformancePage /></ProtectedRoute>} />
+      <Route path="/search" element={<ProtectedRoute roles={['admin', 'warden', 'security']}><SearchPage /></ProtectedRoute>} />
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
@@ -61,9 +78,11 @@ export default function App() {
     <ThemeProvider>
       <ToastProvider>
         <AuthProvider>
-          <BrowserRouter>
-            <AppRoutes />
-          </BrowserRouter>
+          <SocketProvider>
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </SocketProvider>
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>

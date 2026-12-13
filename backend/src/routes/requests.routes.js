@@ -88,9 +88,13 @@ router.patch('/:id/review', authorize('warden', 'admin'), async (req, res, next)
       return res.status(404).json({ success: false, message: 'Request not found.' });
     }
 
+    const outpassCode = status === 'approved'
+      ? (reqRow.outpass_code || `OP-${new Date().getFullYear()}-${String(id).padStart(4, '0')}`)
+      : reqRow.outpass_code;
+
     await conn.query(
-      'UPDATE student_requests SET status = ?, reviewed_by = ?, review_notes = ?, reviewed_at = NOW() WHERE id = ?',
-      [status, req.user.id, review_notes || null, id]
+      'UPDATE student_requests SET status = ?, outpass_code = ?, reviewed_by = ?, review_notes = ?, reviewed_at = NOW() WHERE id = ?',
+      [status, outpassCode, req.user.id, review_notes || null, id]
     );
 
     // If Home Leave or Medical Leave is approved, optionally update presence if active now
@@ -102,7 +106,55 @@ router.patch('/:id/review', authorize('warden', 'admin'), async (req, res, next)
     }
 
     await conn.commit();
-    res.json({ success: true, message: `Request ${status} successfully.` });
+    const io = req.app.get('io');
+    if (io) {
+      io.to('role:warden').to('role:security').to(`student:${reqRow.student_id}`).emit('request:update', {
+        id: Number(id),
+        status,
+        outpass_code: outpassCode
+      });
+    }
+    res.json({ success: true, message: `Request ${status} successfully.`, data: { outpass_code: outpassCode } });
+  } catch (err) {
+    await conn.rollback();
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+// PATCH /api/requests/:id/verify - Security Staff verifies approved outpass & logs departure/return
+router.patch('/:id/verify', authorize('security', 'warden', 'admin'), async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const { id } = req.params;
+    const { security_status } = req.body; // 'verified' | 'returned'
+    if (!['verified', 'returned'].includes(security_status)) {
+      return res.status(400).json({ success: false, message: "security_status must be 'verified' or 'returned'." });
+    }
+
+    await conn.beginTransaction();
+    const [[reqRow]] = await conn.query('SELECT * FROM student_requests WHERE id = ?', [id]);
+    if (!reqRow || reqRow.status !== 'approved') {
+      await conn.rollback();
+      return res.status(400).json({ success: false, message: 'Only approved outpass/leave requests can be verified by security.' });
+    }
+
+    await conn.query(
+      'UPDATE student_requests SET security_status = ?, verified_by = ?, verified_at = NOW() WHERE id = ?',
+      [security_status, req.user.id, id]
+    );
+
+    const actionType = security_status === 'verified' ? 'exit' : 'entry';
+    const nextPresence = security_status === 'verified' ? 'outside' : 'inside';
+    await conn.query(
+      'INSERT INTO gate_logs (student_id, action_type, checkpoint_name, purpose, outpass_id, recorded_by, log_time, notes) VALUES (?, ?, ?, ?, ?, ?, NOW(), ?)',
+      [reqRow.student_id, actionType, 'Main Gate (Outpass)', `${reqRow.request_type} (${reqRow.outpass_code || '#' + id})`, id, req.user.id, `Security ${security_status}`]
+    );
+    await conn.query('UPDATE student_profiles SET presence_status = ? WHERE id = ?', [nextPresence, reqRow.student_id]);
+
+    await conn.commit();
+    res.json({ success: true, message: `Outpass marked ${security_status}. Student marked ${nextPresence}.` });
   } catch (err) {
     await conn.rollback();
     next(err);

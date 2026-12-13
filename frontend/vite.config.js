@@ -9,6 +9,11 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8888',
         changeOrigin: true
+      },
+      '/socket.io': {
+        target: 'http://localhost:8888',
+        ws: true,
+        changeOrigin: true
       }
     }
   }

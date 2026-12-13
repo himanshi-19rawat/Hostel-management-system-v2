@@ -104,6 +104,24 @@ export default function FeesPage() {
   );
   const todayStr = new Date().toISOString().split('T')[0];
 
+  const handleOnlinePay = async (fee) => {
+    try {
+      const orderRes = await api.post(`/fees/${fee.id}/create-order`, { amount: Number(fee.balance) });
+      const ord = orderRes.data.data;
+      const verifyRes = await api.post(`/fees/${fee.id}/verify-payment`, {
+        order_id: ord.order_id,
+        payment_id: ord.payment_id,
+        amount: ord.amount,
+        gateway_signature: ord.gateway_signature,
+        payment_method: 'UPI'
+      });
+      showToast(verifyRes.data.message);
+      loadData();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Online payment failed', 'error');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -160,7 +178,7 @@ export default function FeesPage() {
                   <th className="px-4 py-3">Paid</th>
                   <th className="px-4 py-3">Balance</th>
                   <th className="px-4 py-3">Status</th>
-                  {isStaff && <th className="px-4 py-3 text-right">Action</th>}
+                  {(isStaff || user?.role === 'student') && <th className="px-4 py-3 text-right">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -183,9 +201,9 @@ export default function FeesPage() {
                       <StatusBadge status={displayStatus} />
                       {isOverdue && <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-0.5">Due: {f.due_date}</p>}
                     </td>
-                    {isStaff && (
+                    {(isStaff || user?.role === 'student') && (
                       <td className="px-4 py-3 text-right">
-                        {!isPaid && (
+                        {!isPaid && isStaff && (
                           <button
                             onClick={() => {
                               setPayModal(f);
@@ -194,6 +212,14 @@ export default function FeesPage() {
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
                           >
                             <IndianRupee className="w-3.5 h-3.5" /> Record Pay
+                          </button>
+                        )}
+                        {!isPaid && user?.role === 'student' && (
+                          <button
+                            onClick={() => handleOnlinePay(f)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold"
+                          >
+                            <IndianRupee className="w-3.5 h-3.5" /> Pay Now
                           </button>
                         )}
                       </td>

@@ -49,6 +49,16 @@ router.post('/', authorize('admin', 'warden'), async (req, res, next) => {
       'INSERT INTO notices (title, content, category, target_audience, event_date, is_pinned, posted_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
       [title.trim(), content.trim(), category || 'General', target_audience || 'all', event_date || null, is_pinned ? 1 : 0, req.user.id]
     );
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('notice:new', {
+        id: result.insertId,
+        title: title.trim(),
+        category: category || 'General',
+        target_audience: target_audience || 'all',
+        posted_by_name: req.user.full_name
+      });
+    }
     res.status(201).json({ success: true, message: 'Notice published successfully.', data: { id: result.insertId } });
   } catch (err) {
     next(err);

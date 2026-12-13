@@ -3,7 +3,8 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Building2, LayoutDashboard, Users, BedDouble, CalendarCheck, Receipt,
   ClipboardList, ShieldCheck, UtensilsCrossed, MessageSquareWarning,
-  Bell, BarChart3, Settings, LogOut, Sun, Moon, Menu, X, Star, UserCheck
+  Bell, BarChart3, Settings, LogOut, Sun, Moon, Menu, X, UserCheck,
+  Package, Search, IdCard, Activity, QrCode, ShieldAlert, UserPlus
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -11,41 +12,65 @@ import { useTheme } from '../context/ThemeContext';
 const ROLE_NAV = {
   admin: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/search', label: 'Advanced Search', icon: Search },
     { to: '/admin/users', label: 'User Accounts', icon: Users },
     { to: '/admin/students', label: 'Students & Parents', icon: UserCheck },
     { to: '/admin/rooms', label: 'Rooms & Allocations', icon: BedDouble },
+    { to: '/inventory', label: 'Hostel Inventory', icon: Package },
+    { to: '/visitors', label: 'Visitor Monitoring', icon: UserPlus },
+    { to: '/id-card', label: 'ID Card Generator', icon: IdCard },
+    { to: '/performance', label: 'Performance & Activity', icon: Activity },
+    { to: '/sos', label: 'Emergency SOS', icon: ShieldAlert },
     { to: '/notices', label: 'Notices & Events', icon: Bell },
-    { to: '/tqm', label: 'TQM & Reports', icon: BarChart3 },
+    { to: '/tqm', label: 'Reports & Analytics', icon: BarChart3 },
     { to: '/admin/settings', label: 'Hostel Settings', icon: Settings }
   ],
   warden: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/qr-scanner', label: 'QR Attendance / Gate', icon: QrCode },
     { to: '/admin/rooms', label: 'Rooms & Allocations', icon: BedDouble },
     { to: '/attendance', label: 'Attendance Register', icon: CalendarCheck },
-    { to: '/fees', label: 'Fees & Invoices', icon: Receipt },
+    { to: '/fees', label: 'Fees & Monitoring', icon: Receipt },
     { to: '/requests', label: 'Leave & Outpass', icon: ClipboardList },
+    { to: '/visitors', label: 'Visitor Management', icon: UserPlus },
     { to: '/mess', label: 'Mess Inventory', icon: UtensilsCrossed },
-    { to: '/complaints', label: 'Complaints', icon: MessageSquareWarning },
+    { to: '/mess-menu', label: 'Mess Menu & Feedback', icon: UtensilsCrossed },
+    { to: '/complaints', label: 'Complaints & Maint.', icon: MessageSquareWarning },
+    { to: '/sos', label: 'Emergency SOS', icon: ShieldAlert },
     { to: '/notices', label: 'Notices & Events', icon: Bell },
-    { to: '/tqm', label: 'TQM & Reports', icon: BarChart3 }
+    { to: '/tqm', label: 'Reports & Analytics', icon: BarChart3 }
   ],
   student: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/id-card', label: 'My Hostel ID Card', icon: IdCard },
     { to: '/attendance', label: 'My Attendance', icon: CalendarCheck },
-    { to: '/fees', label: 'My Fee Dues', icon: Receipt },
+    { to: '/performance', label: 'My Performance', icon: Activity },
+    { to: '/fees', label: 'Online Fee Payment', icon: Receipt },
     { to: '/requests', label: 'Leave & Outpass', icon: ClipboardList },
-    { to: '/complaints', label: 'My Complaints', icon: MessageSquareWarning },
+    { to: '/mess-menu', label: 'Mess Menu & Feedback', icon: UtensilsCrossed },
+    { to: '/complaints', label: 'Complaints & Maint.', icon: MessageSquareWarning },
+    { to: '/sos', label: 'Emergency SOS', icon: ShieldAlert },
     { to: '/notices', label: 'Notices & Calendar', icon: Bell }
   ],
   parent: [
     { to: '/dashboard', label: 'Student Overview', icon: LayoutDashboard },
+    { to: '/attendance', label: 'Attendance Monitor', icon: CalendarCheck },
+    { to: '/performance', label: 'Performance & Activity', icon: Activity },
+    { to: '/fees', label: 'Fee Payment Status', icon: Receipt },
+    { to: '/visitors', label: 'Visitor Updates', icon: UserPlus },
     { to: '/gate-logs', label: 'Gate Entry / Exit', icon: ShieldCheck },
     { to: '/requests', label: 'Approved Leaves', icon: ClipboardList },
-    { to: '/notices', label: 'Hostel Activity', icon: Bell }
+    { to: '/sos', label: 'Emergency Alerts', icon: ShieldAlert },
+    { to: '/notices', label: 'Hostel Notices', icon: Bell }
   ],
   security: [
     { to: '/dashboard', label: 'Gate Console', icon: ShieldCheck },
-    { to: '/gate-logs', label: 'Checkpoint Logs', icon: ClipboardList },
+    { to: '/qr-scanner', label: 'QR Code Scanner', icon: QrCode },
+    { to: '/requests', label: 'Outpass Verification', icon: ClipboardList },
+    { to: '/visitors', label: 'Visitor Check-In/Out', icon: UserPlus },
+    { to: '/gate-logs', label: 'Entry / Exit Logs', icon: ClipboardList },
+    { to: '/search', label: 'Student Search', icon: Search },
+    { to: '/sos', label: 'Emergency SOS', icon: ShieldAlert },
     { to: '/notices', label: 'Staff Notices', icon: Bell }
   ]
 };
@@ -83,7 +108,7 @@ export default function Layout({ children }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen overflow-hidden bg-navy-900 text-slate-100 flex flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:translate-x-0 shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen overflow-hidden bg-navy-900 text-slate-100 flex flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:translate-x-0 shrink-0 print:hidden ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -145,7 +170,7 @@ export default function Layout({ children }) {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 flex items-center justify-between">
+        <header className="sticky top-0 z-20 h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 flex items-center justify-between print:hidden">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -164,6 +189,14 @@ export default function Layout({ children }) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {user?.role === 'student' && (
+              <button
+                onClick={() => navigate('/sos')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm"
+              >
+                <ShieldAlert className="w-3.5 h-3.5" /> SOS
+              </button>
+            )}
             <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-navy-50 text-navy-800 dark:bg-slate-800 dark:text-blue-300 capitalize">
               {user?.designation || user?.role}
             </span>

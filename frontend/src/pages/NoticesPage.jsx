@@ -3,11 +3,13 @@ import { Plus, Pin, Trash2, Calendar } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useSocket } from '../context/SocketContext';
 import { LoadingSpinner, EmptyState, Modal } from '../components/UI';
 
 export default function NoticesPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const { lastEvent } = useSocket();
   const [notices, setNotices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -33,6 +35,12 @@ export default function NoticesPage() {
   useEffect(() => {
     loadNotices();
   }, []);
+
+  useEffect(() => {
+    if (lastEvent?.type === 'notice:new') {
+      loadNotices();
+    }
+  }, [lastEvent]);
 
   const handlePublish = async (e) => {
     e.preventDefault();

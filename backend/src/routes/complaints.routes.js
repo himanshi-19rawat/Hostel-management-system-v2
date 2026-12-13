@@ -5,10 +5,10 @@ const { authenticate, authorize } = require('../middleware/auth');
 const router = express.Router();
 router.use(authenticate);
 
-// GET /api/complaints
+// GET /api/complaints (supports ?kind=complaint|maintenance)
 router.get('/', authorize('admin', 'warden', 'student'), async (req, res, next) => {
   try {
-    const { status, category, priority } = req.query;
+    const { status, category, priority, kind } = req.query;
     let sql = `
       SELECT c.*, sp.roll_number, u.full_name AS student_name, r.room_number,
              au.full_name AS assigned_name
@@ -25,6 +25,10 @@ router.get('/', authorize('admin', 'warden', 'student'), async (req, res, next) 
     if (req.user.role === 'student') {
       sql += ' AND c.student_id = ?';
       params.push(req.user.student_id);
+    }
+    if (kind && ['complaint', 'maintenance'].includes(kind)) {
+      sql += ' AND c.request_kind = ?';
+      params.push(kind);
     }
     if (status && status !== 'all') {
       sql += ' AND c.status = ?';
@@ -47,18 +51,27 @@ router.get('/', authorize('admin', 'warden', 'student'), async (req, res, next) 
   }
 });
 
-// POST /api/complaints - Student submits a complaint
+// POST /api/complaints - Student submits a complaint or maintenance request
 router.post('/', authorize('student'), async (req, res, next) => {
   try {
-    const { category, title, description, priority } = req.body;
+    const { category, request_kind, asset_location, title, description, priority } = req.body;
     if (!title || !description) {
       return res.status(400).json({ success: false, message: 'Title and description are required.' });
     }
+    const kind = request_kind === 'maintenance' ? 'maintenance' : 'complaint';
     const [result] = await pool.query(
-      'INSERT INTO complaints (student_id, category, title, description, priority, status) VALUES (?, ?, ?, ?, ?, "open")',
-      [req.user.student_id, category || 'Other', title.trim(), description.trim(), priority || 'medium']
+      'INSERT INTO complaints (student_id, category, request_kind, asset_location, title, description, priority, status) VALUES (?, ?, ?, ?, ?, ?, ?, "open")',
+      [req.user.student_id, category || 'Other', kind, asset_location || null, title.trim(), description.trim(), priority || 'medium']
     );
-    res.status(201).json({ success: true, message: 'Complaint submitted successfully.', data: { id: result.insertId } });
+    const io = req.app.get('io');
+    if (io) {
+      io.to('role:warden').to('role:admin').emit('complaint:update', { id: result.insertId, request_kind: kind, title: title.trim() });
+    }
+    res.status(201).json({
+      success: true,
+      message: kind === 'maintenance' ? 'Maintenance request submitted.' : 'Complaint submitted successfully.',
+      data: { id: result.insertId }
+    });
   } catch (err) {
     next(err);
   }

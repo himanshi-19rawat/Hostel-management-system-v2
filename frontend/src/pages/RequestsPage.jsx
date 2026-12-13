@@ -26,6 +26,7 @@ export default function RequestsPage() {
   const isWarden = ['admin', 'warden'].includes(user?.role);
   const isStudent = user?.role === 'student';
   const isParent = user?.role === 'parent';
+  const isSecurity = user?.role === 'security';
 
   const loadRequests = async () => {
     setLoading(true);
@@ -42,6 +43,16 @@ export default function RequestsPage() {
   useEffect(() => {
     loadRequests();
   }, [statusFilter]);
+
+  const handleVerifySecurity = async (id, security_status) => {
+    try {
+      const res = await api.patch(`/requests/${id}/verify`, { security_status });
+      showToast(res.data.message);
+      loadRequests();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Verification failed', 'error');
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -108,8 +119,8 @@ export default function RequestsPage() {
                   <th className="px-4 py-3">Type</th>
                   <th className="px-4 py-3">Destination & Reason</th>
                   <th className="px-4 py-3">Duration</th>
-                  <th className="px-4 py-3">Status</th>
-                  {isWarden && <th className="px-4 py-3 text-right">Decision</th>}
+                  <th className="px-4 py-3">Outpass / Status</th>
+                  {(isWarden || isSecurity) && <th className="px-4 py-3 text-right">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -130,7 +141,12 @@ export default function RequestsPage() {
                       <div>{r.from_datetime}</div>
                       <div className="text-slate-400">to {r.to_datetime}</div>
                     </td>
-                    <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
+                    <td className="px-4 py-3 space-y-1">
+                      <StatusBadge status={r.status} />
+                      {r.outpass_code && (
+                        <div className="text-[11px] font-mono text-navy-800 dark:text-blue-300">{r.outpass_code} ({r.security_status})</div>
+                      )}
+                    </td>
                     {isWarden && (
                       <td className="px-4 py-3 text-right space-x-1.5">
                         {r.status === 'pending' ? (
@@ -145,6 +161,21 @@ export default function RequestsPage() {
                         ) : (
                           <span className="text-xs text-slate-400">Reviewed</span>
                         )}
+                      </td>
+                    )}
+                    {isSecurity && (
+                      <td className="px-4 py-3 text-right space-x-1.5">
+                        {r.security_status === 'pending' && (
+                          <button onClick={() => handleVerifySecurity(r.id, 'verified')} className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">
+                            Verify Exit
+                          </button>
+                        )}
+                        {r.security_status === 'verified' && (
+                          <button onClick={() => handleVerifySecurity(r.id, 'returned')} className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+                            Mark Returned
+                          </button>
+                        )}
+                        {r.security_status === 'returned' && <span className="text-xs text-emerald-600 font-semibold">Returned</span>}
                       </td>
                     )}
                   </tr>

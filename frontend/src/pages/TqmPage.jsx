@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Star, Award, TrendingUp, CheckCircle2 } from 'lucide-react';
+import { Star, Award, TrendingUp, CheckCircle2, FileDown, FileSpreadsheet } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell } from 'recharts';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -56,18 +56,65 @@ export default function TqmPage() {
     }
   };
 
+  const downloadReport = async (type, format) => {
+    try {
+      const res = await api.get('/reports/export', { params: { type, format }, responseType: 'blob' });
+      const blob = new Blob([res.data], {
+        type: format === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf'
+      });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hostel_${type}_report.${format}`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+      showToast(`Downloaded ${type} report (${format.toUpperCase()})`);
+    } catch {
+      showToast('Failed to download report', 'error');
+    }
+  };
+
   if (loading) return <LoadingSpinner />;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-          {isManager ? 'TQM Quality Monitoring & Analytics' : 'TQM Service Quality Feedback'}
+          {isManager ? 'TQM Quality Monitoring, Reports & Analytics' : 'TQM Service Quality Feedback'}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
           Total Quality Management: Customer Focus, Continuous Improvement & Data-Based Decisions
         </p>
       </div>
+
+      {/* Downloadable Reports (PDF & Excel) */}
+      {isManager && (
+        <div className="card p-5 space-y-3">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">Downloadable Reports (PDF & Excel)</h3>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {[
+              { type: 'students', label: 'Student Directory' },
+              { type: 'attendance', label: 'Attendance Register' },
+              { type: 'fees', label: 'Fees & Invoices' },
+              { type: 'complaints', label: 'Complaints & Maint.' },
+              { type: 'visitors', label: 'Visitor Logs' },
+              { type: 'inventory', label: 'Hostel Inventory' }
+            ].map((rep) => (
+              <div key={rep.type} className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{rep.label}</span>
+                <div className="flex gap-1.5">
+                  <button onClick={() => downloadReport(rep.type, 'pdf')} className="inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-semibold">
+                    <FileDown className="w-3 h-3" /> PDF
+                  </button>
+                  <button onClick={() => downloadReport(rep.type, 'xlsx')} className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold">
+                    <FileSpreadsheet className="w-3 h-3" /> Excel
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Analytics View for Admin & Warden */}
       {isManager && analytics && (

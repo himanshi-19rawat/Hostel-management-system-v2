@@ -1,12 +1,15 @@
 const express = require('express');
+const crypto = require('crypto');
 const pool = require('../config/db');
 const { authenticate, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 router.use(authenticate);
 
-// GET /api/fees - Security & Parents are NOT allowed to access fee records
-router.get('/', authorize('admin', 'warden', 'student'), async (req, res, next) => {
+const getGatewaySecret = () => process.env.PAYMENT_GATEWAY_KEY_SECRET || 'tqm_q03_sandbox_payment_hmac_secret';
+
+// GET /api/fees - Admin, Warden, Student (own), Parent (read-only linked student ONLY). Security Staff strictly BLOCKED (403).
+router.get('/', authorize('admin', 'warden', 'student', 'parent'), async (req, res, next) => {
   try {
     const { status, search } = req.query;
     let sql = `
@@ -28,6 +31,12 @@ router.get('/', authorize('admin', 'warden', 'student'), async (req, res, next) 
     if (req.user.role === 'student') {
       sql += ' AND fr.student_id = ?';
       params.push(req.user.student_id);
+    } else if (req.user.role === 'parent') {
+      if (!req.user.linked_student_ids?.length) {
+        return res.json({ success: true, data: [], payments: [] });
+      }
+      sql += ` AND fr.student_id IN (${req.user.linked_student_ids.map(() => '?').join(',')})`;
+      params.push(...req.user.linked_student_ids);
     }
     if (status && status !== 'all') {
       if (status === 'overdue') {
@@ -60,6 +69,9 @@ router.get('/', authorize('admin', 'warden', 'student'), async (req, res, next) 
     if (req.user.role === 'student') {
       paySql += ' WHERE fp.student_id = ?';
       payParams.push(req.user.student_id);
+    } else if (req.user.role === 'parent') {
+      paySql += ` WHERE fp.student_id IN (${req.user.linked_student_ids.map(() => '?').join(',')})`;
+      payParams.push(...req.user.linked_student_ids);
     }
     paySql += ' ORDER BY fp.payment_date DESC LIMIT 30';
     const [payments] = await pool.query(paySql, payParams);
@@ -197,6 +209,105 @@ router.post('/:id/pay', authorize('warden', 'admin'), async (req, res, next) => 
 
     await conn.commit();
     res.json({ success: true, message: 'Payment recorded and balance updated.' });
+  } catch (err) {
+    await conn.rollback();
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+// POST /api/fees/:id/create-order - Student initiates secure online fee payment order
+router.post('/:id/create-order', authorize('student'), async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const [[fee]] = await pool.query('SELECT * FROM fee_records WHERE id = ? AND student_id = ?', [id, req.user.student_id]);
+    if (!fee) {
+      return res.status(404).json({ success: false, message: 'Fee invoice not found.' });
+    }
+    const balance = Number(fee.amount_due) - Number(fee.amount_paid);
+    if (balance <= 0) {
+      return res.status(400).json({ success: false, message: 'This invoice is already paid in full.' });
+    }
+    const payAmount = req.body.amount ? Number(req.body.amount) : balance;
+    if (!payAmount || payAmount <= 0 || payAmount > balance + 0.01) {
+      return res.status(400).json({ success: false, message: `Amount must be between 1 and ${balance.toFixed(2)}.` });
+    }
+
+    const orderId = `ORD-${fee.id}-${Date.now()}`;
+    const paymentId = `PAY-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const provider = process.env.PAYMENT_GATEWAY_PROVIDER || 'sandbox';
+    const signature = crypto
+      .createHmac('sha256', getGatewaySecret())
+      .update(`${orderId}|${paymentId}|${payAmount.toFixed(2)}`)
+      .digest('hex');
+
+    res.json({
+      success: true,
+      data: {
+        fee_record_id: fee.id,
+        invoice_number: fee.invoice_number,
+        order_id: orderId,
+        payment_id: paymentId,
+        amount: payAmount,
+        currency: 'INR',
+        provider,
+        // Sandbox signature returned only in sandbox mode for demo checkout verification
+        ...(provider === 'sandbox' ? { gateway_signature: signature } : {})
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/fees/:id/verify-payment - Server-side HMAC-SHA256 signature verification & recording
+router.post('/:id/verify-payment', authorize('student'), async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const { id } = req.params;
+    const { order_id, payment_id, amount, gateway_signature, payment_method } = req.body;
+    const payAmount = Number(amount);
+    if (!order_id || !payment_id || !gateway_signature || !payAmount || payAmount <= 0) {
+      return res.status(400).json({ success: false, message: 'Missing required payment verification fields.' });
+    }
+
+    const expectedSig = crypto
+      .createHmac('sha256', getGatewaySecret())
+      .update(`${order_id}|${payment_id}|${payAmount.toFixed(2)}`)
+      .digest('hex');
+
+    if (expectedSig !== gateway_signature) {
+      return res.status(400).json({ success: false, message: 'Payment signature verification failed. Transaction rejected.' });
+    }
+
+    await conn.beginTransaction();
+    const [[fee]] = await conn.query('SELECT * FROM fee_records WHERE id = ? AND student_id = ? FOR UPDATE', [id, req.user.student_id]);
+    if (!fee) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, message: 'Fee invoice not found.' });
+    }
+    const remaining = Number(fee.amount_due) - Number(fee.amount_paid);
+    if (payAmount > remaining + 0.01) {
+      await conn.rollback();
+      return res.status(400).json({ success: false, message: `Payment exceeds remaining balance (${remaining.toFixed(2)}).` });
+    }
+
+    const newPaid = Number(fee.amount_paid) + payAmount;
+    const newStatus = newPaid >= Number(fee.amount_due) ? 'paid' : 'partial';
+    await conn.query('UPDATE fee_records SET amount_paid = ?, status = ? WHERE id = ?', [newPaid, newStatus, id]);
+    await conn.query(
+      `INSERT INTO fee_payments (fee_record_id, student_id, amount, payment_method, transaction_ref, gateway_provider, gateway_order_id, gateway_signature, verification_status, recorded_by, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'verified', ?, ?)`,
+      [id, req.user.student_id, payAmount, payment_method || 'UPI', payment_id, process.env.PAYMENT_GATEWAY_PROVIDER || 'sandbox', order_id, gateway_signature, req.user.id, 'Online payment verified via server HMAC']
+    );
+    await conn.commit();
+
+    res.json({
+      success: true,
+      message: `Payment of ₹${payAmount.toLocaleString()} verified and recorded!`,
+      data: { invoice_status: newStatus, amount_paid: newPaid, balance: Number(fee.amount_due) - newPaid }
+    });
   } catch (err) {
     await conn.rollback();
     next(err);
