@@ -1,14 +1,23 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Plus, Star, RotateCcw, Clock } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useSocket } from '../context/SocketContext';
 import { StatusBadge, LoadingSpinner, EmptyState, Modal } from '../components/UI';
+
+const formatAge = (hours) => {
+  if (hours === null || hours === undefined) return '—';
+  const h = Number(hours);
+  if (h < 24) return `${h}h`;
+  return `${Math.floor(h / 24)}d ${h % 24}h`;
+};
 
 export default function ComplaintsPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const { lastEvent } = useSocket();
   const [searchParams, setSearchParams] = useSearchParams();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -17,9 +26,13 @@ export default function ComplaintsPage() {
 
   const [submitModal, setSubmitModal] = useState(false);
   const [resolveModal, setResolveModal] = useState(null);
+  const [rateModal, setRateModal] = useState(null);
+  const [reopenModal, setReopenModal] = useState(null);
 
   const [form, setForm] = useState({ category: 'Electrical', request_kind: 'complaint', asset_location: '', title: '', description: '', priority: 'medium' });
   const [resForm, setResForm] = useState({ status: 'in_progress', resolution_notes: '' });
+  const [rateForm, setRateForm] = useState({ rating: 5, comment: '' });
+  const [reopenReason, setReopenReason] = useState('');
 
   const isStaff = ['admin', 'warden'].includes(user?.role);
 
@@ -39,13 +52,19 @@ export default function ComplaintsPage() {
     loadComplaints();
   }, [statusFilter, kindFilter]);
 
+  useEffect(() => {
+    if (lastEvent?.type === 'complaint:update') {
+      loadComplaints();
+    }
+  }, [lastEvent]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await api.post('/complaints', form);
-      showToast('Complaint submitted successfully');
+      const res = await api.post('/complaints', form);
+      showToast(res.data.message);
       setSubmitModal(false);
-      setForm({ category: 'Electrical', title: '', description: '', priority: 'medium' });
+      setForm({ category: 'Electrical', request_kind: 'complaint', asset_location: '', title: '', description: '', priority: 'medium' });
       loadComplaints();
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to submit complaint', 'error');
@@ -64,18 +83,44 @@ export default function ComplaintsPage() {
     }
   };
 
+  const handleRate = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api.post(`/complaints/${rateModal.id}/rating`, rateForm);
+      showToast(res.data.message);
+      setRateModal(null);
+      setRateForm({ rating: 5, comment: '' });
+      loadComplaints();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to submit rating', 'error');
+    }
+  };
+
+  const handleReopen = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api.patch(`/complaints/${reopenModal.id}/reopen`, { reason: reopenReason });
+      showToast(res.data.message);
+      setReopenModal(null);
+      setReopenReason('');
+      loadComplaints();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to reopen complaint', 'error');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Student Complaint Management</h1>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Complaints & Maintenance Requests</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {isStaff ? 'Track and resolve hostel maintenance and service complaints' : 'Report hostel issues and monitor resolution progress'}
+            {isStaff ? 'Track ageing, resolution times, reopenings, and student satisfaction ratings' : 'Submit issues, track resolution speed, rate service, or reopen unresolved tickets'}
           </p>
         </div>
         {user?.role === 'student' && (
           <button onClick={() => setSubmitModal(true)} className="btn-primary">
-            <Plus className="w-4 h-4" /> Submit Complaint
+            <Plus className="w-4 h-4" /> Submit Complaint / Maint.
           </button>
         )}
       </div>
@@ -100,12 +145,16 @@ export default function ComplaintsPage() {
               {tab.label}
             </button>
           ))}
-          <select value={statusFilter} onChange={(e) => {
-            const next = new URLSearchParams(searchParams);
-            if (e.target.value === 'all') next.delete('status');
-            else next.set('status', e.target.value);
-            setSearchParams(next);
-          }} className="input-field w-40 ml-auto">
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              const next = new URLSearchParams(searchParams);
+              if (e.target.value === 'all') next.delete('status');
+              else next.set('status', e.target.value);
+              setSearchParams(next);
+            }}
+            className="input-field w-40 ml-auto"
+          >
             <option value="all">All Status</option>
             <option value="open">Open</option>
             <option value="in_progress">In Progress</option>
@@ -116,47 +165,95 @@ export default function ComplaintsPage() {
 
         {loading ? <LoadingSpinner /> : complaints.length === 0 ? <EmptyState /> : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {complaints.map((c) => (
-              <div key={c.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                      {c.category}
-                    </span>
-                    <StatusBadge status={c.priority} />
-                    <StatusBadge status={c.status} />
-                  </div>
-                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">{c.title}</h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-300">{c.description}</p>
-                  {c.resolution_notes && (
-                    <p className="text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 rounded-lg mt-2">
-                      <strong>Resolution Note:</strong> {c.resolution_notes}
+            {complaints.map((c) => {
+              const isDone = ['resolved', 'closed'].includes(c.status);
+              return (
+                <div key={c.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-navy-50 text-navy-800 dark:bg-blue-900/40 dark:text-blue-300 capitalize">
+                        {c.request_kind || 'complaint'}
+                      </span>
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        {c.category}
+                      </span>
+                      <StatusBadge status={c.priority} />
+                      <StatusBadge status={c.status} />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        <Clock className="w-3 h-3" />
+                        {isDone && c.resolution_hours !== null
+                          ? `Resolved in ${c.resolution_hours}h`
+                          : `Age: ${formatAge(c.age_hours)}`}
+                      </span>
+                      {c.reopened_count > 0 && (
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                          Reopened ×{c.reopened_count}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-base font-semibold text-slate-900 dark:text-white">{c.title}</h3>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">{c.description}</p>
+                    {c.asset_location && <p className="text-xs text-slate-500">Location: {c.asset_location}</p>}
+                    {c.resolution_notes && (
+                      <p className="text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 rounded-lg">
+                        <strong>Resolution Note:</strong> {c.resolution_notes}
+                      </p>
+                    )}
+                    {c.satisfaction_rating && (
+                      <p className="text-xs text-amber-600 dark:text-amber-400 inline-flex items-center gap-1 font-semibold">
+                        <Star className="w-3.5 h-3.5 fill-amber-500" /> Student Rating: {c.satisfaction_rating}/5
+                        {c.satisfaction_comment ? ` — "${c.satisfaction_comment}"` : ''}
+                      </p>
+                    )}
+                    <p className="text-xs text-slate-400">
+                      {isStaff ? `${c.student_name} (${c.roll_number}) • ` : ''}Submitted {c.created_at}
                     </p>
-                  )}
-                  <p className="text-xs text-slate-400 pt-1">
-                    {isStaff ? `${c.student_name} (${c.roll_number}) • ` : ''}Submitted {c.created_at}
-                  </p>
-                </div>
+                  </div>
 
-                {isStaff && (
-                  <button
-                    onClick={() => {
-                      setResolveModal(c);
-                      setResForm({ status: c.status, resolution_notes: c.resolution_notes || '' });
-                    }}
-                    className="btn-secondary shrink-0"
-                  >
-                    Update Status
-                  </button>
-                )}
-              </div>
-            ))}
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    {isStaff && (
+                      <button
+                        onClick={() => {
+                          setResolveModal(c);
+                          setResForm({ status: c.status, resolution_notes: c.resolution_notes || '' });
+                        }}
+                        className="btn-secondary text-xs"
+                      >
+                        Update Status
+                      </button>
+                    )}
+                    {user?.role === 'student' && isDone && !c.satisfaction_rating && (
+                      <button
+                        onClick={() => {
+                          setRateModal(c);
+                          setRateForm({ rating: 5, comment: '' });
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-white text-xs font-semibold"
+                      >
+                        <Star className="w-3.5 h-3.5" /> Rate Resolution
+                      </button>
+                    )}
+                    {isDone && (
+                      <button
+                        onClick={() => {
+                          setReopenModal(c);
+                          setReopenReason('');
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:hover:bg-rose-950/40 text-xs font-semibold"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" /> Reopen
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* Submit Complaint Modal */}
-      <Modal open={submitModal} onClose={() => setSubmitModal(false)} title="Submit Hostel Complaint">
+      {/* Submit Complaint / Maintenance Modal */}
+      <Modal open={submitModal} onClose={() => setSubmitModal(false)} title="Submit Complaint or Maintenance Request">
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -204,7 +301,7 @@ export default function ComplaintsPage() {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setSubmitModal(false)} className="btn-secondary">Cancel</button>
-            <button type="submit" className="btn-primary">Submit Complaint</button>
+            <button type="submit" className="btn-primary">Submit</button>
           </div>
         </form>
       </Modal>
@@ -228,6 +325,42 @@ export default function ComplaintsPage() {
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setResolveModal(null)} className="btn-secondary">Cancel</button>
             <button type="submit" className="btn-primary">Save Update</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Rate Satisfaction Modal */}
+      <Modal open={!!rateModal} onClose={() => setRateModal(null)} title={`Rate Resolution — ${rateModal?.title}`}>
+        <form onSubmit={handleRate} className="space-y-3">
+          <div>
+            <label className="block text-xs font-semibold mb-1">Satisfaction Rating (1–5)</label>
+            <select className="input-field" value={rateForm.rating} onChange={(e) => setRateForm({ ...rateForm, rating: Number(e.target.value) })}>
+              <option value={5}>5 - Very Satisfied</option>
+              <option value={4}>4 - Satisfied</option>
+              <option value={3}>3 - Neutral</option>
+              <option value={2}>2 - Unsatisfied</option>
+              <option value={1}>1 - Very Unsatisfied</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Comment (optional)</label>
+            <textarea rows="2" className="input-field" value={rateForm.comment} onChange={(e) => setRateForm({ ...rateForm, comment: e.target.value })} />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setRateModal(null)} className="btn-secondary">Cancel</button>
+            <button type="submit" className="btn-primary">Submit Rating</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Reopen Modal */}
+      <Modal open={!!reopenModal} onClose={() => setReopenModal(null)} title={`Reopen Ticket — ${reopenModal?.title}`}>
+        <form onSubmit={handleReopen} className="space-y-3">
+          <p className="text-xs text-slate-500">Provide a reason why this resolved ticket needs further attention.</p>
+          <textarea required rows="3" placeholder="e.g., Issue recurred after 2 days..." className="input-field" value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} />
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setReopenModal(null)} className="btn-secondary">Cancel</button>
+            <button type="submit" className="btn-primary bg-rose-600 hover:bg-rose-500">Confirm Reopen</button>
           </div>
         </form>
       </Modal>

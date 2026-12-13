@@ -1,69 +1,80 @@
 # Hostel Management System – TQM Q03
 
-A complete, full-stack **Hostel Management System** built for a **Total Quality Management (TQM)** academic project. It demonstrates TQM principles—Customer Focus, Employee Involvement, Process Approach, Continuous Improvement (Kaizen), Data-Based Decisions, and Quality Monitoring—across five role-based stakeholder portals.
+A complete, full-stack **Hostel Management System** built for a **Total Quality Management (TQM)** academic project. It demonstrates TQM principles—Customer Focus, Employee Involvement, Process Approach, Continuous Improvement (PDCA / Kaizen), Pareto Analysis (80/20 Rule), Data-Based Decisions, and Quality Monitoring—across five role-based stakeholder portals.
 
 ## Technology Stack
 
-- **Frontend:** React.js (Vite), Tailwind CSS, Lucide React, Recharts, React Router, Axios
-- **Backend:** Node.js, Express.js, JWT (`jsonwebtoken`), `bcryptjs`, Helmet, CORS
+- **Frontend:** React.js (Vite), Tailwind CSS, Lucide React, Recharts, React Router, Axios, Socket.IO Client
+- **Backend:** Node.js, Express.js, Socket.IO, JWT (`jsonwebtoken`), `bcryptjs`, Helmet, CORS, PDFKit, ExcelJS, QRCode
 - **Database:** MySQL / MariaDB (`mysql2`)
 
-## Project Structure
+## Key Features & Recent TQM Enhancements
 
-```text
-Hostel_management_sytem_TQM1/
-├── backend/
-│   ├── database/
-│   │   ├── schema.sql        # Complete MySQL relational schema (15 tables)
-│   │   ├── seed.sql          # Settings reference seed
-│   │   └── init.js           # Automated schema & bcrypt-hashed seed runner
-│   ├── src/
-│   │   ├── config/db.js      # MySQL connection pool
-│   │   ├── middleware/       # JWT auth, RBAC authorize, error handling
-│   │   ├── routes/           # Modular REST APIs (12 route modules)
-│   │   └── server.js         # Express entry point
-│   ├── .env.example
-│   └── package.json
-└── frontend/
-    ├── src/
-    │   ├── api/client.js     # Axios instance with JWT interceptor
-    │   ├── components/       # Layout (Sidebar, Navbar, Theme), UI primitives
-    │   ├── context/          # AuthContext, ThemeContext, ToastContext
-    │   └── pages/            # Login, Role Dashboards, Admin & Operational Modules
-    └── package.json
-```
+- **Role-Based Portals (5 Stakeholders):** Administrator, Warden (`Head Warden` / `Normal Warden`), Student, Parent (read-only linked student), and Security Staff (restricted Gate Console).
+- **TQM Quality Feedback Privacy:** Students and Parents have a dedicated **Quality Feedback** sidebar link (`/tqm`) to submit ratings/Kaizen suggestions and view *only* their own feedback. Analytics, Pareto, and PDCA remain strictly restricted to Admin and Warden.
+- **Pareto Analysis (80/20 Rule):** Dual-axis chart (complaint counts + cumulative %) calculated live from MySQL `complaints` by category, with date filters and **Vital Few (~80%)** highlighting.
+- **PDCA Improvement Tracker:** Full **Plan → Do → Check → Act → Standardized** lifecycle stored in `pdca_improvements`, with automatic improvement percentage calculation, progress bars, and historical tracking.
+- **Enhanced Complaints & Maintenance:** Unified module with ageing tracker, resolution time (`resolution_hours`), strict priority validation (`low`, `medium`, `high`, `urgent`), student satisfaction rating (1–5), reopening workflow, and real-time Socket.IO status notifications.
+- **Transparent Performance Score:** `Quality Score = (Attendance % × 60%) + (Fee Compliance % × 40%)` with honest missing-data handling (`complete` / `provisional` / `unavailable`, never defaulting missing records to 100%).
+- **Additional Integrated Modules:** QR Code Attendance & Gate Scanning, Digital Hostel ID Cards with unique QR codes, Real-Time Visitor Management, Hostel & Mess Inventory (with stock additions/usage & searchable suppliers), Online Fee Payment Gateway with server-side HMAC-SHA256 verification, Emergency SOS Alerts (Socket.IO), and Downloadable PDF/Excel Reports.
+
+## Ports
+
+- **React Frontend:** `http://localhost:9999`
+- **Node.js Backend + Socket.IO:** `http://localhost:8888`
+- **MySQL / MariaDB:** `localhost:3306` (`hostel_tqm_db`)
 
 ## Installation & Setup
 
-### 1. Prerequisites
-- Node.js v18+ (tested on v22.23.1)
-- MySQL or MariaDB running on `localhost:3306`
+```powershell
+# 1. Start MySQL (port 3306) via XAMPP or mysqld
 
-### 2. Backend Setup
-```bash
+# 2. Backend Setup
 cd backend
 cp .env.example .env
-# Edit .env if your MySQL user/password differs from root / empty
 npm install
+# Fresh database only:
 npm run db:init
+# Non-destructive upgrades & demo data:
+npm run db:seed
+npm run db:migrate
+npm run db:migrate:v3
 npm start
-```
-The backend REST API runs on `http://localhost:5000`.
 
-### 3. Frontend Setup
-```bash
+# 3. Frontend Setup
 cd frontend
 npm install
 npm run dev
 ```
-The React frontend runs on `http://localhost:5173` (proxying `/api` to `http://localhost:5000`).
+
+## Role-Wise Access & Key New API Endpoints
+
+| Endpoint | Method | Allowed Roles | Description |
+| :--- | :--- | :--- | :--- |
+| `/api/tqm/feedback` | `GET`, `POST` | Admin, Warden (all); Student, Parent (own only) | Private feedback submission & listing |
+| `/api/tqm/analytics` | `GET` | Admin, Warden | Overall TQM analytics & KPIs |
+| `/api/tqm/pareto` | `GET` | Admin, Warden | Live 80/20 Pareto analysis (`?from=&to=`) |
+| `/api/tqm/pdca` | `GET`, `POST` | Admin, Warden | List / create PDCA improvement cycles |
+| `/api/tqm/pdca/:id` | `PUT` | Admin, Warden | Update Plan/Do/Check/Act/Standardized phases |
+| `/api/performance` | `GET` | Admin, Warden (all); Student (own); Parent (linked) | Missing-data-aware quality score |
+| `/api/complaints/:id/rating` | `POST` | Student (own resolved/closed) | Rate complaint resolution (1–5) |
+| `/api/complaints/:id/reopen` | `PATCH` | Student (own), Warden, Admin | Reopen resolved/closed complaint |
 
 ## Demo Accounts (Password: `Password@123`)
 
-| Role | Email | Portal Capabilities |
+| Role | Email | Password |
 | :--- | :--- | :--- |
-| **Administrator** | `admin@hosteltqm.edu` | User accounts, students, parent links, rooms & bed allocations, hostel settings, TQM analytics |
-| **Warden** | `warden@hosteltqm.edu` | Attendance register, fee invoices & payments, leave approvals, mess inventory, complaints, notices, TQM reports |
-| **Student** | `student@hosteltqm.edu` | Room details, attendance, fee dues, leave/outpass requests, complaints, notices, TQM feedback |
-| **Parent** | `parent@hosteltqm.edu` | Strictly read-only: linked student profile, presence status, gate entry/exit logs, approved leaves, TQM feedback |
-| **Security Staff** | `security@hosteltqm.edu` | Restricted Gate Console: student search, record entry/exit, checkpoint logs, presence monitor |
+| **Administrator** | `admin@hosteltqm.edu` | `Password@123` |
+| **Warden** (`Head Warden`) | `warden@hosteltqm.edu` | `Password@123` |
+| **Student** | `student@hosteltqm.edu` | `Password@123` |
+| **Parent** (Read-Only) | `parent@hosteltqm.edu` | `Password@123` |
+| **Security Staff** | `security@hosteltqm.edu` | `Password@123` |
+
+## Testing
+
+```powershell
+# Frontend production build check
+cd frontend
+npm run build
+```
+Run the backend on port `8888` and test all five demo roles via `http://localhost:9999`.

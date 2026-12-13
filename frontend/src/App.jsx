@@ -59,7 +59,7 @@ function AppRoutes() {
       <Route path="/mess-menu" element={<ProtectedRoute roles={['admin', 'warden', 'student']}><MessMenuPage /></ProtectedRoute>} />
       <Route path="/complaints" element={<ProtectedRoute roles={['admin', 'warden', 'student']}><ComplaintsPage /></ProtectedRoute>} />
       <Route path="/notices" element={<ProtectedRoute><NoticesPage /></ProtectedRoute>} />
-      <Route path="/tqm" element={<ProtectedRoute roles={['admin', 'warden']}><TqmPage /></ProtectedRoute>} />
+      <Route path="/tqm" element={<ProtectedRoute roles={['admin', 'warden', 'student', 'parent']}><TqmPage /></ProtectedRoute>} />
       <Route path="/inventory" element={<ProtectedRoute roles={['admin', 'warden']}><InventoryPage /></ProtectedRoute>} />
       <Route path="/visitors" element={<ProtectedRoute roles={['admin', 'warden', 'security', 'parent', 'student']}><VisitorsPage /></ProtectedRoute>} />
       <Route path="/sos" element={<ProtectedRoute roles={['admin', 'warden', 'security', 'student', 'parent']}><SosAlertsPage /></ProtectedRoute>} />

@@ -4,7 +4,7 @@ import {
   Building2, LayoutDashboard, Users, BedDouble, CalendarCheck, Receipt,
   ClipboardList, ShieldCheck, UtensilsCrossed, MessageSquareWarning,
   Bell, BarChart3, Settings, LogOut, Sun, Moon, Menu, X, UserCheck,
-  Package, Search, IdCard, Activity, QrCode, ShieldAlert, UserPlus
+  Package, Search, IdCard, Activity, QrCode, ShieldAlert, UserPlus, Star
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -49,6 +49,7 @@ const ROLE_NAV = {
     { to: '/requests', label: 'Leave & Outpass', icon: ClipboardList },
     { to: '/mess-menu', label: 'Mess Menu & Feedback', icon: UtensilsCrossed },
     { to: '/complaints', label: 'Complaints & Maint.', icon: MessageSquareWarning },
+    { to: '/tqm', label: 'Quality Feedback', icon: Star },
     { to: '/sos', label: 'Emergency SOS', icon: ShieldAlert },
     { to: '/notices', label: 'Notices & Calendar', icon: Bell }
   ],
@@ -60,6 +61,7 @@ const ROLE_NAV = {
     { to: '/visitors', label: 'Visitor Updates', icon: UserPlus },
     { to: '/gate-logs', label: 'Gate Entry / Exit', icon: ShieldCheck },
     { to: '/requests', label: 'Approved Leaves', icon: ClipboardList },
+    { to: '/tqm', label: 'Quality Feedback', icon: Star },
     { to: '/sos', label: 'Emergency Alerts', icon: ShieldAlert },
     { to: '/notices', label: 'Hostel Notices', icon: Bell }
   ],

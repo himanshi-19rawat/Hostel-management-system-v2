@@ -53,6 +53,11 @@ export function SocketProvider({ children }) {
       setLastEvent({ type: 'gate:update', payload, ts: Date.now() });
     });
 
+    s.on('complaint:update', (payload) => {
+      setLastEvent({ type: 'complaint:update', payload, ts: Date.now() });
+      if (payload?.message) showToast(payload.message);
+    });
+
     setSocket(s);
     return () => {
       s.disconnect();
