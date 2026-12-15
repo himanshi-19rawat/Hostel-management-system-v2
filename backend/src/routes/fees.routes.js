@@ -8,6 +8,22 @@ router.use(authenticate);
 
 const getGatewaySecret = () => process.env.PAYMENT_GATEWAY_KEY_SECRET || 'tqm_q03_sandbox_payment_hmac_secret';
 
+// GET /api/fees/students - Minimal student directory for fee request targeting (Accountant, Warden, Admin)
+router.get('/students', authorize('admin', 'warden', 'accountant'), async (req, res, next) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT sp.id, sp.roll_number, u.full_name, u.is_active
+      FROM student_profiles sp
+      JOIN users u ON sp.user_id = u.id
+      WHERE u.is_active = 1
+      ORDER BY u.full_name ASC
+    `);
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/fees - Admin, Warden, Student (own), Parent (read-only linked student ONLY). Security Staff strictly BLOCKED (403).
 router.get('/', authorize('super_admin', 'admin', 'warden', 'accountant', 'student', 'parent'), async (req, res, next) => {
   try {

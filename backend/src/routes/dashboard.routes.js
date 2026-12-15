@@ -10,6 +10,9 @@ router.get('/summary', authenticate, async (req, res, next) => {
     const { role, id: userId, student_id: studentId, linked_student_ids: linkedIds } = req.user;
 
     if (role === 'super_admin') {
+      const [[hostelStats]] = await pool.query(
+        'SELECT COUNT(*) AS total_hostels, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active_hostels FROM hostels'
+      );
       const [[studentsCount]] = await pool.query(
         'SELECT COUNT(*) AS total FROM student_profiles sp JOIN users u ON sp.user_id = u.id WHERE u.is_active = 1'
       );
@@ -31,6 +34,8 @@ router.get('/summary', authenticate, async (req, res, next) => {
         success: true,
         role,
         stats: {
+          total_hostels: hostelStats.total_hostels,
+          active_hostels: Number(hostelStats.active_hostels || 0),
           total_users: usersCount.total,
           active_users: Number(usersCount.active_users || 0),
           hostel_admins: hostelAdmins.total,
@@ -170,6 +175,9 @@ router.get('/summary', authenticate, async (req, res, next) => {
     }
 
     if (role === 'admin') {
+      const [[hostelStats]] = await pool.query(
+        'SELECT COUNT(*) AS total_hostels, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active_hostels FROM hostels'
+      );
       const [[studentsCount]] = await pool.query(
         'SELECT COUNT(*) AS total FROM student_profiles sp JOIN users u ON sp.user_id = u.id WHERE u.is_active = 1'
       );

@@ -32,6 +32,8 @@ import NotificationsPage from './pages/NotificationsPage';
 import SupportPage from './pages/SupportPage';
 import HostelsPage from './pages/admin/HostelsPage';
 import AuditLogsPage from './pages/admin/AuditLogsPage';
+import ExpensesPage from './pages/admin/ExpensesPage';
+import StaffDutiesPage from './pages/admin/StaffDutiesPage';
 
 function ProtectedRoute({ children, roles }) {
   const { user, loading } = useAuth();
@@ -52,8 +54,10 @@ function AppRoutes() {
       <Route path="/admin/hostels" element={<ProtectedRoute roles={['super_admin']}><HostelsPage /></ProtectedRoute>} />
       <Route path="/admin/audit-logs" element={<ProtectedRoute roles={['super_admin', 'admin']}><AuditLogsPage /></ProtectedRoute>} />
       <Route path="/admin/users" element={<ProtectedRoute roles={['super_admin', 'admin']}><UsersPage /></ProtectedRoute>} />
-      <Route path="/admin/students" element={<ProtectedRoute roles={['warden']}><StudentsPage /></ProtectedRoute>} />
-      <Route path="/admin/rooms" element={<ProtectedRoute roles={['warden']}><RoomsPage /></ProtectedRoute>} />
+      <Route path="/admin/students" element={<ProtectedRoute roles={['admin', 'warden']}><StudentsPage /></ProtectedRoute>} />
+      <Route path="/admin/rooms" element={<ProtectedRoute roles={['admin', 'warden']}><RoomsPage /></ProtectedRoute>} />
+      <Route path="/admin/expenses" element={<ProtectedRoute roles={['admin', 'super_admin']}><ExpensesPage /></ProtectedRoute>} />
+      <Route path="/admin/staff-duties" element={<ProtectedRoute roles={['admin', 'warden', 'super_admin']}><StaffDutiesPage /></ProtectedRoute>} />
       <Route path="/admin/settings" element={<ProtectedRoute roles={['super_admin', 'admin']}><SettingsPage /></ProtectedRoute>} />
 
       {/* Common Routes (All Authenticated Roles) */}

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Send, CheckCircle2, XCircle, Package } from 'lucide-react';
+import { Plus, Send, CheckCircle2, XCircle, Package, Minus } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -14,12 +14,13 @@ export default function MessPage() {
   const [items, setItems] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [adjustAmounts, setAdjustAmounts] = useState({});
   const [supplierDropdownOpen, setSupplierDropdownOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Warden: Add Item modal
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const emptyItemForm = { item_name: '', category: 'Grains & Pulses', unit: '', supplier_name: '' };
+  const emptyItemForm = { item_name: '', category: 'Grains & Pulses', quantity: '', unit: '', supplier_name: '' };
   const [itemForm, setItemForm] = useState(emptyItemForm);
 
   // Mess Manager: Restock Request modal
@@ -52,7 +53,10 @@ export default function MessPage() {
   const handleAddItem = async (e) => {
     e.preventDefault();
     try {
-      await api.post('/mess', itemForm);
+      await api.post('/mess', {
+        ...itemForm,
+        quantity: Number(itemForm.quantity) || 0
+      });
       showToast('Inventory item added');
       setAddModalOpen(false);
       setItemForm(emptyItemForm);
@@ -62,15 +66,14 @@ export default function MessPage() {
     }
   };
 
-  const handleUpdateUnit = async (item, newUnit) => {
-    const trimmed = String(newUnit || '').trim();
-    if (!trimmed) return;
+  const handleAdjustStock = async (item, delta) => {
+    const newQty = Math.max(0, Number(item.quantity || 0) + Number(delta));
     try {
-      await api.patch(`/mess/${item.id}`, { unit: trimmed });
-      showToast(`Unit updated for ${item.item_name}`);
+      await api.patch(`/mess/${item.id}`, { quantity: newQty, restock: delta > 0 });
+      showToast(`${item.item_name} updated to ${newQty} ${item.unit}`);
       loadAll();
     } catch (err) {
-      showToast(err.response?.data?.message || 'Update failed', 'error');
+      showToast(err.response?.data?.message || 'Stock update failed', 'error');
     }
   };
 
@@ -114,7 +117,7 @@ export default function MessPage() {
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {isMessManager
               ? 'Request item restocks from the Warden (Warden places supplier orders directly)'
-              : 'Manage inventory units, suppliers, and place direct supplier orders'}
+              : 'Review restock requests, track existing stock with units, and adjust quantities'}
           </p>
         </div>
         <div className="flex gap-2">
@@ -131,82 +134,15 @@ export default function MessPage() {
         </div>
       </div>
 
-      {/* Inventory Table (unit-based; no quantity, reorder_level, unit_cost) */}
+      {/* Restock Requests Section AT TOP */}
       <div className="card">
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Mess Inventory Items</h3>
-        </div>
-        {loading ? <LoadingSpinner /> : items.length === 0 ? <EmptyState /> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="text-xs uppercase bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400">
-                <tr>
-                  <th className="px-4 py-3">Item Name</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Unit</th>
-                  <th className="px-4 py-3">Supplier</th>
-                  <th className="px-4 py-3 text-right">Quick Adjust (Unit)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{item.item_name}</td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{item.category}</td>
-                    <td className="px-4 py-3 font-medium text-navy-700 dark:text-blue-300">{item.unit}</td>
-                    <td className="px-4 py-3 text-xs text-slate-500">{item.supplier_name || 'External Vendor'}</td>
-                    <td className="px-4 py-3 text-right">
-                      {isWarden ? (
-                        <div className="inline-flex gap-1.5">
-                          {['kg', 'liters', 'packs', 'bags'].map((u) => (
-                            <button
-                              key={u}
-                              onClick={() => handleUpdateUnit(item, u)}
-                              className={`px-2 py-1 rounded text-xs font-medium border ${
-                                item.unit.toLowerCase() === u
-                                  ? 'bg-navy-900 text-white border-navy-900 dark:bg-blue-600'
-                                  : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                              }`}
-                            >
-                              {u}
-                            </button>
-                          ))}
-                        </div>
-                      ) : isMessManager ? (
-                        <button
-                          onClick={() => {
-                            setReqForm({
-                              item_id: item.id,
-                              item_name: item.item_name,
-                              requested_units: '',
-                              unit: item.unit,
-                              supplier_name: item.supplier_name || '',
-                              notes: ''
-                            });
-                            setReqModalOpen(true);
-                          }}
-                          className="btn-secondary text-xs py-1 px-2.5"
-                        >
-                          <Send className="w-3.5 h-3.5" /> Request Restock
-                        </button>
-                      ) : (
-                        <span className="text-xs text-slate-400">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Restock Requests Section */}
-      <div className="card">
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
             Restock Requests & Supplier Orders
           </h3>
+          <span className="text-xs font-semibold text-slate-500">
+            {requests.filter((r) => r.status === 'pending').length} pending
+          </span>
         </div>
         {requests.length === 0 ? (
           <EmptyState title="No restock requests" subtitle="Mess Manager restock requests will appear here." />
@@ -261,6 +197,91 @@ export default function MessPage() {
         )}
       </div>
 
+      {/* Inventory Table with EXISTING QUANTITY + MAGNITUDE/UNIT Quick Adjust */}
+      <div className="card">
+        <div className="p-4 border-b border-slate-200 dark:border-slate-800">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Mess Inventory Items</h3>
+        </div>
+        {loading ? <LoadingSpinner /> : items.length === 0 ? <EmptyState /> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="text-xs uppercase bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400">
+                <tr>
+                  <th className="px-4 py-3">Item Name</th>
+                  <th className="px-4 py-3">Category</th>
+                  <th className="px-4 py-3">Existing Stock</th>
+                  <th className="px-4 py-3">Supplier</th>
+                  <th className="px-4 py-3 text-right">Quick Adjust (Magnitude & Unit)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {items.map((item) => {
+                  const customVal = adjustAmounts[item.id] ?? 5;
+                  return (
+                    <tr key={item.id}>
+                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{item.item_name}</td>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{item.category}</td>
+                      <td className="px-4 py-3 font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                        {Number(item.quantity)} {item.unit}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-500">{item.supplier_name || 'External Vendor'}</td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        {isWarden ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min="0.5"
+                              step="0.5"
+                              value={customVal}
+                              onChange={(e) => setAdjustAmounts({ ...adjustAmounts, [item.id]: Number(e.target.value) })}
+                              className="input-field w-20 py-1 px-2 text-xs text-center"
+                            />
+                            <span className="text-xs text-slate-500 mr-1">{item.unit}</span>
+                            <button
+                              onClick={() => handleAdjustStock(item, -Math.abs(Number(customVal) || 1))}
+                              className="inline-flex items-center gap-0.5 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+                              title={`Subtract ${customVal} ${item.unit}`}
+                            >
+                              <Minus className="w-3 h-3" /> {customVal} {item.unit}
+                            </button>
+                            <button
+                              onClick={() => handleAdjustStock(item, Math.abs(Number(customVal) || 1))}
+                              className="inline-flex items-center gap-0.5 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                              title={`Add ${customVal} ${item.unit}`}
+                            >
+                              <Plus className="w-3 h-3" /> {customVal} {item.unit}
+                            </button>
+                          </div>
+                        ) : isMessManager ? (
+                          <button
+                            onClick={() => {
+                              setReqForm({
+                                item_id: item.id,
+                                item_name: item.item_name,
+                                requested_units: '',
+                                unit: item.unit,
+                                supplier_name: item.supplier_name || '',
+                                notes: ''
+                              });
+                              setReqModalOpen(true);
+                            }}
+                            className="btn-secondary text-xs py-1 px-2.5"
+                          >
+                            <Send className="w-3.5 h-3.5" /> Request Restock
+                          </button>
+                        ) : (
+                          <span className="text-xs text-slate-400">Monitor Only</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       {/* Warden: Add Item Modal */}
       <Modal open={addModalOpen} onClose={() => setAddModalOpen(false)} title="Add Mess Inventory Item">
         <form onSubmit={handleAddItem} className="space-y-3">
@@ -268,7 +289,7 @@ export default function MessPage() {
             <label className="block text-xs font-semibold mb-1">Item Name</label>
             <input required placeholder="e.g., Basmati Rice" className="input-field" value={itemForm.item_name} onChange={(e) => setItemForm({ ...itemForm, item_name: e.target.value })} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold mb-1">Category</label>
               <select className="input-field" value={itemForm.category} onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })}>
@@ -281,8 +302,12 @@ export default function MessPage() {
               </select>
             </div>
             <div>
+              <label className="block text-xs font-semibold mb-1">Quantity</label>
+              <input type="number" step="0.01" min="0" required placeholder="50" className="input-field" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} />
+            </div>
+            <div>
               <label className="block text-xs font-semibold mb-1">Unit</label>
-              <input required placeholder="kg / liters / packs" className="input-field" value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} />
+              <input required placeholder="kg / liters" className="input-field" value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} />
             </div>
           </div>
           <div className="relative">

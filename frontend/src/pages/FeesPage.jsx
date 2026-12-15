@@ -42,17 +42,16 @@ export default function FeesPage() {
   const [payForm, setPayForm] = useState({ amount: '', payment_method: 'UPI', transaction_ref: '', notes: '' });
 
   const isStaff = ['admin', 'warden', 'accountant'].includes(user?.role);
-  const canLoadStudents = ['super_admin', 'admin', 'warden'].includes(user?.role);
 
   const loadData = async () => {
     setLoading(true);
     try {
       const reqs = [api.get('/fees', { params: { status: statusFilter, search } })];
-      if (canLoadStudents) reqs.push(api.get('/admin/students'));
+      if (isStaff) reqs.push(api.get('/fees/students'));
       const [fRes, sRes] = await Promise.all(reqs);
-      setRecords(fRes.data.data);
-      setPayments(fRes.data.payments || []);
-      if (sRes) setStudents(sRes.data.data);
+      setRecords(Array.isArray(fRes.data?.data) ? fRes.data.data : []);
+      setPayments(Array.isArray(fRes.data?.payments) ? fRes.data.payments : []);
+      if (sRes) setStudents(Array.isArray(sRes.data?.data) ? sRes.data.data : []);
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to load fee records', 'error');
     } finally {
