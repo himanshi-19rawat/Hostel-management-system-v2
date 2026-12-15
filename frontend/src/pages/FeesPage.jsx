@@ -27,6 +27,7 @@ export default function FeesPage() {
   const [invModal, setInvModal] = useState(false);
   const [payModal, setPayModal] = useState(null);
   const [studentSearch, setStudentSearch] = useState('');
+  const [studentDropdownOpen, setStudentDropdownOpen] = useState(false);
 
   const createEmptyInvoice = () => ({
     target_type: 'individual',
@@ -298,28 +299,46 @@ export default function FeesPage() {
           </div>
 
           {invForm.target_type === 'individual' && (
-            <div className="space-y-1.5">
+            <div className="relative space-y-1.5">
               <label className="block text-xs font-semibold">Search & Select Student</label>
               <input
                 type="text"
-                placeholder="Search student by name or roll number..."
+                required
+                placeholder="Type student name or roll number to select..."
                 className="input-field"
                 value={studentSearch}
-                onChange={(e) => setStudentSearch(e.target.value)}
+                onFocus={() => setStudentDropdownOpen(true)}
+                onBlur={() => setTimeout(() => setStudentDropdownOpen(false), 150)}
+                onChange={(e) => {
+                  setStudentSearch(e.target.value);
+                  setInvForm({ ...invForm, student_id: '' });
+                  setStudentDropdownOpen(true);
+                }}
               />
-              <select
-                required
-                className="input-field"
-                value={invForm.student_id}
-                onChange={(e) => setInvForm({ ...invForm, student_id: e.target.value })}
-              >
-                <option value="">-- Select Student --</option>
-                {students
-                  .filter((s) => `${s.full_name} ${s.roll_number}`.toLowerCase().includes(studentSearch.toLowerCase()))
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>{s.full_name} ({s.roll_number})</option>
-                  ))}
-              </select>
+              {studentDropdownOpen && (
+                <ul className="absolute z-30 left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg text-sm">
+                  {students
+                    .filter((s) => `${s.full_name} ${s.roll_number}`.toLowerCase().includes(studentSearch.toLowerCase()))
+                    .map((s) => (
+                      <li key={s.id}>
+                        <button
+                          type="button"
+                          onMouseDown={() => {
+                            setInvForm({ ...invForm, student_id: String(s.id) });
+                            setStudentSearch(`${s.full_name} (${s.roll_number})`);
+                            setStudentDropdownOpen(false);
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100"
+                        >
+                          {s.full_name} <span className="text-xs text-slate-500">({s.roll_number})</span>
+                        </button>
+                      </li>
+                    ))}
+                  {students.filter((s) => `${s.full_name} ${s.roll_number}`.toLowerCase().includes(studentSearch.toLowerCase())).length === 0 && (
+                    <li className="px-3 py-2 text-xs text-slate-500">No matching students found</li>
+                  )}
+                </ul>
+              )}
             </div>
           )}
 
