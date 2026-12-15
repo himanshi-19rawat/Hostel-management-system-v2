@@ -33,11 +33,16 @@ const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 const app = express();
 const server = http.createServer(app);
 
-const CLIENT_ORIGIN = process.env.CLIENT_URL || 'http://localhost:9999';
+const CLIENT_ORIGINS = [
+  ...(process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map((u) => u.trim()) : []),
+  ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+  'http://localhost:9999',
+  'http://127.0.0.1:9999'
+].filter(Boolean);
 
 const io = new Server(server, {
   cors: {
-    origin: [CLIENT_ORIGIN, 'http://localhost:9999', 'http://127.0.0.1:9999'],
+    origin: CLIENT_ORIGINS,
     credentials: true
   }
 });
@@ -77,7 +82,13 @@ app.set('io', io);
 
 app.use(helmet());
 app.use(cors({
-  origin: [CLIENT_ORIGIN, 'http://localhost:9999', 'http://127.0.0.1:9999'],
+  origin: (origin, callback) => {
+    // Allow same-origin / server-to-server requests or configured origins
+    if (!origin || CLIENT_ORIGINS.includes(origin) || origin.endsWith('.vercel.app')) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
   credentials: true
 }));
 app.use(express.json());
@@ -116,6 +127,11 @@ app.use(errorHandler);
 const portArgIdx = process.argv.indexOf('--port');
 const cliPort = portArgIdx !== -1 ? Number(process.argv[portArgIdx + 1]) : null;
 const PORT = cliPort || Number(process.env.PORT) || 8888;
-server.listen(PORT, () => {
-  console.log(`TQM Q03 Hostel API + Socket.IO Server running on http://localhost:${PORT}`);
-});
+
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`TQM Q03 Hostel API + Socket.IO Server running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
