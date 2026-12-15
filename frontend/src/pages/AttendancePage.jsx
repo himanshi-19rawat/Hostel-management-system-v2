@@ -176,36 +176,6 @@ export default function AttendancePage() {
               className="input-field w-40"
             />
           </div>
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-500">Month</label>
-            <input
-              type="month"
-              value={monthFilter}
-              onChange={(e) => {
-                setMonthFilter(e.target.value);
-                setDateFilter('');
-                setYearFilter('');
-              }}
-              className="input-field w-40"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-slate-500">Year</label>
-            <select
-              value={yearFilter}
-              onChange={(e) => {
-                setYearFilter(e.target.value);
-                setDateFilter('');
-                setMonthFilter('');
-              }}
-              className="input-field w-28"
-            >
-              <option value="">All</option>
-              <option value="2026">2026</option>
-              <option value="2025">2025</option>
-              <option value="2024">2024</option>
-            </select>
-          </div>
           <button
             onClick={() => {
               setDateFilter(todayStr);
@@ -216,7 +186,7 @@ export default function AttendancePage() {
           >
             Today
           </button>
-          {(dateFilter || monthFilter || yearFilter) && (
+          {dateFilter && (
             <button
               onClick={() => {
                 setDateFilter('');

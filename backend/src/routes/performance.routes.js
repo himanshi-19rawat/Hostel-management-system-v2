@@ -13,7 +13,7 @@ function safeAvg(values) {
 }
 
 // GET /api/performance - Admin/Warden (all), Student (own), Parent (linked student read-only)
-router.get('/', authorize('super_admin', 'admin', 'warden', 'student', 'parent'), async (req, res, next) => {
+router.get('/', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     let whereClause = 'WHERE u.is_active = 1';
     const params = [];

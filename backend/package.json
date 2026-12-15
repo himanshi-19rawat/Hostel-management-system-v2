@@ -10,7 +10,8 @@
     "db:seed": "node database/seed.js",
     "db:migrate": "node database/migrate_v2.js",
     "db:migrate:v3": "node database/migrate_v3.js",
-    "db:migrate:v4": "node database/migrate_v4.js"
+    "db:migrate:v4": "node database/migrate_v4.js",
+    "db:migrate:v5": "node database/migrate_v5.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

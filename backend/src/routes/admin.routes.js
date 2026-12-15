@@ -156,7 +156,7 @@ router.get('/students', authorize('super_admin', 'admin', 'warden'), async (req,
 });
 
 // POST /api/admin/students (creates user + student_profile in transaction)
-router.post('/students', authorize('admin'), async (req, res, next) => {
+router.post('/students', authorize('warden'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const {
@@ -202,7 +202,7 @@ router.post('/students', authorize('admin'), async (req, res, next) => {
 });
 
 // PUT /api/admin/students/:id
-router.put('/students/:id', authorize('admin'), async (req, res, next) => {
+router.put('/students/:id', authorize('warden'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const { id } = req.params;
@@ -246,7 +246,7 @@ router.put('/students/:id', authorize('admin'), async (req, res, next) => {
 });
 
 // PATCH /api/admin/students/:id/toggle - Deactivate or reactivate student account while preserving historical records
-router.patch('/students/:id/toggle', authorize('admin'), async (req, res, next) => {
+router.patch('/students/:id/toggle', authorize('warden'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const [[student]] = await pool.query('SELECT user_id FROM student_profiles WHERE id = ?', [id]);
@@ -266,7 +266,7 @@ router.patch('/students/:id/toggle', authorize('admin'), async (req, res, next) 
 });
 
 // GET /api/admin/parent-links
-router.get('/parent-links', authorize('admin'), async (req, res, next) => {
+router.get('/parent-links', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const [links] = await pool.query(`
       SELECT psl.id, psl.relationship, psl.is_primary, psl.created_at,
@@ -286,7 +286,7 @@ router.get('/parent-links', authorize('admin'), async (req, res, next) => {
 });
 
 // POST /api/admin/parent-links
-router.post('/parent-links', authorize('admin'), async (req, res, next) => {
+router.post('/parent-links', authorize('warden'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const { parent_user_id, student_id, relationship, parent_phone } = req.body;
@@ -317,7 +317,7 @@ router.post('/parent-links', authorize('admin'), async (req, res, next) => {
 });
 
 // DELETE /api/admin/parent-links/:id
-router.delete('/parent-links/:id', authorize('admin'), async (req, res, next) => {
+router.delete('/parent-links/:id', authorize('warden'), async (req, res, next) => {
   try {
     await pool.query('DELETE FROM parent_student_links WHERE id = ?', [req.params.id]);
     res.json({ success: true, message: 'Parent-student link removed.' });

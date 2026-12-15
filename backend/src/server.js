@@ -28,6 +28,8 @@ const idcardRoutes = require('./routes/idcard.routes');
 const performanceRoutes = require('./routes/performance.routes');
 const reportsRoutes = require('./routes/reports.routes');
 const searchRoutes = require('./routes/search.routes');
+const commonRoutes = require('./routes/common.routes');
+const hostelsRoutes = require('./routes/hostels.routes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -120,6 +122,8 @@ app.use('/api/idcard', idcardRoutes);
 app.use('/api/performance', performanceRoutes);
 app.use('/api/reports', reportsRoutes);
 app.use('/api/search', searchRoutes);
+app.use('/api/common', commonRoutes);
+app.use('/api/hostels', hostelsRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

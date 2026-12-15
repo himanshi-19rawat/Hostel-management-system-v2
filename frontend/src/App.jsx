@@ -23,11 +23,15 @@ import NoticesPage from './pages/NoticesPage';
 import TqmPage from './pages/TqmPage';
 import InventoryPage from './pages/InventoryPage';
 import VisitorsPage from './pages/VisitorsPage';
-import SosAlertsPage from './pages/SosAlertsPage';
 import QrScannerPage from './pages/QrScannerPage';
 import IdCardPage from './pages/IdCardPage';
 import PerformancePage from './pages/PerformancePage';
 import SearchPage from './pages/SearchPage';
+import ProfilePage from './pages/ProfilePage';
+import NotificationsPage from './pages/NotificationsPage';
+import SupportPage from './pages/SupportPage';
+import HostelsPage from './pages/admin/HostelsPage';
+import AuditLogsPage from './pages/admin/AuditLogsPage';
 
 function ProtectedRoute({ children, roles }) {
   const { user, loading } = useAuth();
@@ -44,13 +48,20 @@ function AppRoutes() {
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
       <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
 
-      {/* Admin Routes */}
+      {/* Admin & Multi-Hostel Routes */}
+      <Route path="/admin/hostels" element={<ProtectedRoute roles={['super_admin']}><HostelsPage /></ProtectedRoute>} />
+      <Route path="/admin/audit-logs" element={<ProtectedRoute roles={['super_admin', 'admin']}><AuditLogsPage /></ProtectedRoute>} />
       <Route path="/admin/users" element={<ProtectedRoute roles={['super_admin', 'admin']}><UsersPage /></ProtectedRoute>} />
-      <Route path="/admin/students" element={<ProtectedRoute roles={['super_admin', 'admin']}><StudentsPage /></ProtectedRoute>} />
-      <Route path="/admin/rooms" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden']}><RoomsPage /></ProtectedRoute>} />
+      <Route path="/admin/students" element={<ProtectedRoute roles={['warden']}><StudentsPage /></ProtectedRoute>} />
+      <Route path="/admin/rooms" element={<ProtectedRoute roles={['warden']}><RoomsPage /></ProtectedRoute>} />
       <Route path="/admin/settings" element={<ProtectedRoute roles={['super_admin', 'admin']}><SettingsPage /></ProtectedRoute>} />
 
-      {/* Upgraded & New Operational Modules */}
+      {/* Common Routes (All Authenticated Roles) */}
+      <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+      <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
+      <Route path="/support" element={<ProtectedRoute><SupportPage /></ProtectedRoute>} />
+
+      {/* Operational Modules */}
       <Route path="/attendance" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'student', 'parent']}><AttendancePage /></ProtectedRoute>} />
       <Route path="/fees" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'accountant', 'student', 'parent']}><FeesPage /></ProtectedRoute>} />
       <Route path="/requests" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'student', 'parent', 'security']}><RequestsPage /></ProtectedRoute>} />
@@ -62,10 +73,9 @@ function AppRoutes() {
       <Route path="/tqm" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'student', 'parent']}><TqmPage /></ProtectedRoute>} />
       <Route path="/inventory" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden']}><InventoryPage /></ProtectedRoute>} />
       <Route path="/visitors" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'security', 'parent', 'student']}><VisitorsPage /></ProtectedRoute>} />
-      <Route path="/sos" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'security', 'parent']}><SosAlertsPage /></ProtectedRoute>} />
       <Route path="/qr-scanner" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'security']}><QrScannerPage /></ProtectedRoute>} />
       <Route path="/id-card" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'student']}><IdCardPage /></ProtectedRoute>} />
-      <Route path="/performance" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'student', 'parent']}><PerformancePage /></ProtectedRoute>} />
+      <Route path="/performance" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden']}><PerformancePage /></ProtectedRoute>} />
       <Route path="/search" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'security']}><SearchPage /></ProtectedRoute>} />
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

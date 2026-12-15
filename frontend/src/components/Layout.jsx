@@ -4,48 +4,53 @@ import {
   Building2, LayoutDashboard, Users, BedDouble, CalendarCheck, Receipt,
   ClipboardList, ShieldCheck, UtensilsCrossed, MessageSquareWarning,
   Bell, BarChart3, Settings, LogOut, Sun, Moon, Menu, X, UserCheck,
-  Package, Search, IdCard, Activity, QrCode, ShieldAlert, UserPlus, Star
+  Package, Search, IdCard, Activity, QrCode, UserPlus, Star, User, HelpCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 
+const COMMON_LINKS = [
+  { to: '/notifications', label: 'Notifications', icon: Bell },
+  { to: '/profile', label: 'My Profile', icon: User },
+  { to: '/support', label: 'Help & Support', icon: HelpCircle }
+];
+
 const ROLE_NAV = {
   super_admin: [
     { to: '/dashboard', label: 'Super Admin Dashboard', icon: LayoutDashboard },
-    { to: '/search', label: 'System Search', icon: Search },
+    { to: '/admin/hostels', label: 'Hostels (Boys/Girls)', icon: Building2 },
     { to: '/admin/users', label: 'Hostel Admins & Users', icon: Users },
-    { to: '/admin/students', label: 'Students & Parents', icon: UserCheck },
-    { to: '/admin/rooms', label: 'Rooms & Allocations', icon: BedDouble },
+    { to: '/admin/audit-logs', label: 'Audit Logs', icon: ShieldCheck },
+    { to: '/search', label: 'System Search', icon: Search },
     { to: '/fees', label: 'Fee Monitoring', icon: Receipt },
     { to: '/inventory', label: 'Hostel Inventory', icon: Package },
-    { to: '/mess', label: 'Mess Inventory', icon: UtensilsCrossed },
     { to: '/complaints', label: 'Complaints & Maint.', icon: MessageSquareWarning },
     { to: '/visitors', label: 'Visitor Monitoring', icon: UserPlus },
     { to: '/performance', label: 'Performance & Activity', icon: Activity },
-    { to: '/sos', label: 'Emergency Alerts', icon: ShieldAlert },
     { to: '/notices', label: 'System Notices', icon: Bell },
     { to: '/tqm', label: 'Reports & TQM Analytics', icon: BarChart3 },
-    { to: '/admin/settings', label: 'Global Settings', icon: Settings }
+    { to: '/admin/settings', label: 'Global Settings', icon: Settings },
+    ...COMMON_LINKS
   ],
   admin: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/search', label: 'Advanced Search', icon: Search },
-    { to: '/admin/users', label: 'User Accounts', icon: Users },
-    { to: '/admin/students', label: 'Students & Parents', icon: UserCheck },
-    { to: '/admin/rooms', label: 'Rooms & Allocations', icon: BedDouble },
+    { to: '/admin/users', label: 'Staff & User Accounts', icon: Users },
+    { to: '/admin/audit-logs', label: 'Audit Logs', icon: ShieldCheck },
     { to: '/inventory', label: 'Hostel Inventory', icon: Package },
     { to: '/visitors', label: 'Visitor Monitoring', icon: UserPlus },
     { to: '/id-card', label: 'ID Card Generator', icon: IdCard },
     { to: '/performance', label: 'Performance & Activity', icon: Activity },
-    { to: '/sos', label: 'Emergency SOS', icon: ShieldAlert },
     { to: '/notices', label: 'Notices & Events', icon: Bell },
     { to: '/tqm', label: 'Reports & Analytics', icon: BarChart3 },
-    { to: '/admin/settings', label: 'Hostel Settings', icon: Settings }
+    { to: '/admin/settings', label: 'Hostel Settings', icon: Settings },
+    ...COMMON_LINKS
   ],
   warden: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/qr-scanner', label: 'QR Attendance / Gate', icon: QrCode },
+    { to: '/admin/students', label: 'Students & Parents', icon: UserCheck },
     { to: '/admin/rooms', label: 'Rooms & Allocations', icon: BedDouble },
+    { to: '/qr-scanner', label: 'QR Attendance / Gate', icon: QrCode },
     { to: '/attendance', label: 'Attendance Register', icon: CalendarCheck },
     { to: '/fees', label: 'Fees & Monitoring', icon: Receipt },
     { to: '/requests', label: 'Leave & Outpass', icon: ClipboardList },
@@ -53,50 +58,52 @@ const ROLE_NAV = {
     { to: '/mess', label: 'Mess Inventory', icon: UtensilsCrossed },
     { to: '/mess-menu', label: 'Mess Menu & Feedback', icon: UtensilsCrossed },
     { to: '/complaints', label: 'Complaints & Maint.', icon: MessageSquareWarning },
-    { to: '/sos', label: 'Emergency SOS', icon: ShieldAlert },
     { to: '/notices', label: 'Notices & Events', icon: Bell },
-    { to: '/tqm', label: 'Reports & Analytics', icon: BarChart3 }
+    { to: '/tqm', label: 'Reports & Analytics', icon: BarChart3 },
+    ...COMMON_LINKS
   ],
   accountant: [
     { to: '/dashboard', label: 'Fee Dashboard', icon: LayoutDashboard },
     { to: '/fees', label: 'Fee Status & Payments', icon: Receipt },
-    { to: '/notices', label: 'Hostel Notices', icon: Bell }
+    { to: '/notices', label: 'Hostel Notices', icon: Bell },
+    ...COMMON_LINKS
   ],
   mess_manager: [
     { to: '/dashboard', label: 'Mess Dashboard', icon: LayoutDashboard },
     { to: '/mess-menu', label: 'Mess Menu & Feedback', icon: UtensilsCrossed },
     { to: '/mess', label: 'Mess Inventory', icon: Package },
     { to: '/complaints', label: 'Food Complaints', icon: MessageSquareWarning },
-    { to: '/notices', label: 'Staff Notices', icon: Bell }
+    { to: '/notices', label: 'Staff Notices', icon: Bell },
+    ...COMMON_LINKS
   ],
   maintenance_staff: [
     { to: '/dashboard', label: 'Maintenance Dashboard', icon: LayoutDashboard },
     { to: '/complaints', label: 'Maintenance Requests', icon: MessageSquareWarning },
-    { to: '/notices', label: 'Staff Notices', icon: Bell }
+    { to: '/notices', label: 'Staff Notices', icon: Bell },
+    ...COMMON_LINKS
   ],
   student: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/id-card', label: 'My Hostel ID Card', icon: IdCard },
     { to: '/attendance', label: 'My Attendance', icon: CalendarCheck },
-    { to: '/performance', label: 'My Performance', icon: Activity },
     { to: '/fees', label: 'Online Fee Payment', icon: Receipt },
     { to: '/requests', label: 'Leave & Outpass', icon: ClipboardList },
     { to: '/mess-menu', label: 'Mess Menu & Feedback', icon: UtensilsCrossed },
     { to: '/complaints', label: 'Complaints & Maint.', icon: MessageSquareWarning },
     { to: '/tqm', label: 'Quality Feedback', icon: Star },
-    { to: '/notices', label: 'Notices & Calendar', icon: Bell }
+    { to: '/notices', label: 'Notices & Calendar', icon: Bell },
+    ...COMMON_LINKS
   ],
   parent: [
     { to: '/dashboard', label: 'Student Overview', icon: LayoutDashboard },
     { to: '/attendance', label: 'Attendance Monitor', icon: CalendarCheck },
-    { to: '/performance', label: 'Performance & Activity', icon: Activity },
     { to: '/fees', label: 'Fee Payment Status', icon: Receipt },
     { to: '/visitors', label: 'Visitor Updates', icon: UserPlus },
     { to: '/gate-logs', label: 'Gate Entry / Exit', icon: ShieldCheck },
     { to: '/requests', label: 'Approved Leaves', icon: ClipboardList },
     { to: '/tqm', label: 'Quality Feedback', icon: Star },
-    { to: '/sos', label: 'Emergency Alerts', icon: ShieldAlert },
-    { to: '/notices', label: 'Hostel Notices', icon: Bell }
+    { to: '/notices', label: 'Hostel Notices', icon: Bell },
+    ...COMMON_LINKS
   ],
   security: [
     { to: '/dashboard', label: 'Gate Console', icon: ShieldCheck },
@@ -105,8 +112,8 @@ const ROLE_NAV = {
     { to: '/visitors', label: 'Visitor Check-In/Out', icon: UserPlus },
     { to: '/gate-logs', label: 'Entry / Exit Logs', icon: ClipboardList },
     { to: '/search', label: 'Student Search', icon: Search },
-    { to: '/sos', label: 'Emergency SOS', icon: ShieldAlert },
-    { to: '/notices', label: 'Staff Notices', icon: Bell }
+    { to: '/notices', label: 'Staff Notices', icon: Bell },
+    ...COMMON_LINKS
   ]
 };
 
@@ -118,7 +125,7 @@ const ROLE_LABELS = {
   mess_manager: 'Mess Manager Portal',
   maintenance_staff: 'Maintenance Staff Portal',
   student: 'Student Portal',
-  parent: 'Parent Portal (Read-Only)',
+  parent: 'Parent Portal',
   security: 'Security Gate Console'
 };
 

@@ -27,6 +27,7 @@ export default function RequestsPage() {
   const isStudent = user?.role === 'student';
   const isParent = user?.role === 'parent';
   const isSecurity = user?.role === 'security';
+  const todayMin = new Date(new Date().setHours(0, 0, 0, 0) - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
   const loadRequests = async () => {
     setLoading(true);
@@ -85,7 +86,7 @@ export default function RequestsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-            {isParent ? 'Approved Leave Requests (Read-Only)' : isStudent ? 'My Leaves & Outpass Requests' : 'Leave & Outpass Management'}
+            {isParent ? 'Approved Leave Requests' : isStudent ? 'My Leaves & Outpass Requests' : 'Leave & Outpass Management'}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {isWarden ? 'Review, approve, or reject student leave and outpass requests' : isStudent ? 'Submit outpass/leave requests and track approval status' : 'Approved leave records for your linked student'}
@@ -208,11 +209,11 @@ export default function RequestsPage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold mb-1">From Date & Time</label>
-              <input type="datetime-local" required className="input-field" value={form.from_datetime} onChange={(e) => setForm({ ...form, from_datetime: e.target.value })} />
+              <input type="datetime-local" required min={todayMin} className="input-field" value={form.from_datetime} onChange={(e) => setForm({ ...form, from_datetime: e.target.value })} />
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1">To Date & Time</label>
-              <input type="datetime-local" required className="input-field" value={form.to_datetime} onChange={(e) => setForm({ ...form, to_datetime: e.target.value })} />
+              <input type="datetime-local" required min={form.from_datetime || todayMin} className="input-field" value={form.to_datetime} onChange={(e) => setForm({ ...form, to_datetime: e.target.value })} />
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">

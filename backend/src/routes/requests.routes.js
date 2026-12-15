@@ -55,7 +55,17 @@ router.post('/', authorize('student'), async (req, res, next) => {
     if (!reason || !destination || !from_datetime || !to_datetime) {
       return res.status(400).json({ success: false, message: 'Reason, destination, and date/time range are required.' });
     }
-    if (new Date(to_datetime) <= new Date(from_datetime)) {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const fromDate = new Date(from_datetime);
+    const toDate = new Date(to_datetime);
+    if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid date/time format.' });
+    }
+    if (fromDate < todayStart || toDate < todayStart) {
+      return res.status(400).json({ success: false, message: 'Leave/outpass dates cannot be in the past.' });
+    }
+    if (toDate <= fromDate) {
       return res.status(400).json({ success: false, message: 'Return date/time must be after departure date/time.' });
     }
 

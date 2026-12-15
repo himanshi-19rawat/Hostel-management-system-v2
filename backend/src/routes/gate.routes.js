@@ -82,13 +82,16 @@ router.get('/logs', authorize('super_admin', 'security', 'warden', 'admin', 'par
   }
 });
 
-// POST /api/gate/logs - Security records entry or exit and updates presence status
+// POST /api/gate/logs - Security exclusively records exits; Security/Warden may record entries
 router.post('/logs', authorize('security', 'warden', 'admin'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const { student_id, action_type, checkpoint_name, purpose, notes } = req.body;
     if (!student_id || !['entry', 'exit'].includes(action_type)) {
       return res.status(400).json({ success: false, message: 'Valid student_id and action_type (entry/exit) are required.' });
+    }
+    if (action_type === 'exit' && req.user.role !== 'security') {
+      return res.status(403).json({ success: false, message: 'Only Security Staff can record student gate exits.' });
     }
 
     await conn.beginTransaction();
