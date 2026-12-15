@@ -18,7 +18,7 @@ const COMMON_LINKS = [
 
 const ROLE_NAV = {
   super_admin: [
-    { to: '/dashboard', label: 'Super Admin Dashboard', icon: LayoutDashboard },
+    { to: '/dashboard', label: 'College Admin Dashboard', icon: LayoutDashboard },
     { to: '/admin/hostels', label: 'Hostels (Boys/Girls)', icon: Building2 },
     { to: '/admin/users', label: 'Hostel Admins & Users', icon: Users },
     { to: '/admin/audit-logs', label: 'Global Audit Logs', icon: ShieldCheck },
@@ -124,7 +124,7 @@ const ROLE_NAV = {
 };
 
 const ROLE_LABELS = {
-  super_admin: 'Website Admin (Super Admin)',
+  super_admin: 'College Admin',
   admin: 'Hostel Admin Portal',
   warden: 'Warden Portal',
   accountant: 'Accountant (ERP Liaison)',

@@ -111,7 +111,7 @@ export default function UsersPage() {
           </div>
           <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="input-field sm:w-48">
             <option value="all">All Roles</option>
-            <option value="super_admin">Website Admin</option>
+            <option value="super_admin">College Admin</option>
             <option value="admin">Hostel Admin</option>
             <option value="warden">Warden</option>
             <option value="accountant">Accountant</option>
@@ -195,7 +195,7 @@ export default function UsersPage() {
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Role</label>
               <select className="input-field" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                {isSuperAdmin && <option value="super_admin">Website Admin (Super Admin)</option>}
+                {isSuperAdmin && <option value="super_admin">College Admin</option>}
                 {isSuperAdmin && <option value="admin">Hostel Admin</option>}
                 <option value="warden">Warden</option>
                 <option value="accountant">Accountant</option>

@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 const DEMO_ACCOUNTS = [
-  { role: 'Website Admin', email: 'superadmin@hosteltqm.edu', password: 'Password@123' },
+  { role: 'College Admin', email: 'superadmin@hosteltqm.edu', password: 'Password@123' },
   { role: 'Hostel Admin', email: 'admin@hosteltqm.edu', password: 'Password@123' },
   { role: 'Warden', email: 'warden@hosteltqm.edu', password: 'Password@123' },
   { role: 'Student', email: 'student@hosteltqm.edu', password: 'Password@123' },

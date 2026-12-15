@@ -48,10 +48,10 @@ router.post('/users', authorize('super_admin', 'admin'), async (req, res, next) 
       return res.status(400).json({ success: false, message: 'Invalid role specified.' });
     }
     if (role === 'super_admin' && req.user.role !== 'super_admin') {
-      return res.status(403).json({ success: false, message: 'Only Website Admin (Super Admin) can create Super Admin accounts.' });
+      return res.status(403).json({ success: false, message: 'Only College Admin can create College Admin accounts.' });
     }
     if (role === 'admin' && req.user.role !== 'super_admin') {
-      return res.status(403).json({ success: false, message: 'Only Website Admin (Super Admin) can create Hostel Admin accounts.' });
+      return res.status(403).json({ success: false, message: 'Only College Admin can create Hostel Admin accounts.' });
     }
     if (!isTenDigits(phone)) {
       return res.status(400).json({ success: false, message: 'Phone number must be exactly 10 digits.' });
@@ -108,7 +108,7 @@ router.patch('/users/:id/toggle', authorize('super_admin', 'admin'), async (req,
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
     if (target.role === 'super_admin' && req.user.role !== 'super_admin') {
-      return res.status(403).json({ success: false, message: 'Only Website Admin can modify Super Admin accounts.' });
+      return res.status(403).json({ success: false, message: 'Only College Admin can modify College Admin accounts.' });
     }
     await pool.query('UPDATE users SET is_active = NOT is_active WHERE id = ?', [id]);
     const [[updated]] = await pool.query('SELECT id, full_name, is_active FROM users WHERE id = ?', [id]);

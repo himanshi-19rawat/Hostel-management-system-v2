@@ -37,7 +37,7 @@ async function migrateV4() {
     // 3. Idempotently seed demo accounts for the 4 new login stakeholder roles (Password: Password@123)
     const passwordHash = await bcrypt.hash('Password@123', 10);
     const newAccounts = [
-      ['Ms. Nandini Rao', 'superadmin@hosteltqm.edu', passwordHash, 'super_admin', 'Website Admin (Super Admin)', '9810000001', 1],
+      ['Ms. Nandini Rao', 'superadmin@hosteltqm.edu', passwordHash, 'super_admin', 'College Admin', '9810000001', 1],
       ['Mr. Deepak Kapoor', 'accountant@hosteltqm.edu', passwordHash, 'accountant', 'Fee Coordinator (ERP Liaison)', '9810066001', 1],
       ['Mr. Mohan Lal', 'mess@hosteltqm.edu', passwordHash, 'mess_manager', 'Mess Manager', '9810077001', 1],
       ['Mr. Rajesh Electrician', 'maintenance@hosteltqm.edu', passwordHash, 'maintenance_staff', 'Maintenance Technician', '9810088001', 1]
