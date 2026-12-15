@@ -7,7 +7,7 @@ router.use(authenticate);
 
 // GET /api/search?q=...&scope=all|students|rooms|visitors|complaints|inventory
 // Strictly enforces role-based field visibility: Security Staff NEVER receive fees, emails, phones, or addresses.
-router.get('/', authorize('admin', 'warden', 'security'), async (req, res, next) => {
+router.get('/', authorize('super_admin', 'admin', 'warden', 'security'), async (req, res, next) => {
   try {
     const q = String(req.query.q || '').trim();
     const like = `%${q}%`;

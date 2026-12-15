@@ -34,7 +34,7 @@ export default function ComplaintsPage() {
   const [rateForm, setRateForm] = useState({ rating: 5, comment: '' });
   const [reopenReason, setReopenReason] = useState('');
 
-  const isStaff = ['admin', 'warden'].includes(user?.role);
+  const isStaff = ['super_admin', 'admin', 'warden', 'mess_manager', 'maintenance_staff'].includes(user?.role);
 
   const loadComplaints = async () => {
     setLoading(true);

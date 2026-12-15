@@ -18,7 +18,7 @@ export default function NoticesPage() {
     title: '', content: '', category: 'General', target_audience: 'all', event_date: '', is_pinned: false
   });
 
-  const isStaff = ['admin', 'warden'].includes(user?.role);
+  const isStaff = ['super_admin', 'admin', 'warden'].includes(user?.role);
 
   const loadNotices = async () => {
     setLoading(true);

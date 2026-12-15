@@ -6,7 +6,7 @@ const router = express.Router();
 router.use(authenticate);
 
 // GET /api/inventory - List hostel inventory items & recent transactions
-router.get('/', authorize('admin', 'warden'), async (req, res, next) => {
+router.get('/', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const { category, search, low_stock } = req.query;
     let sql = 'SELECT * FROM hostel_inventory WHERE 1=1';
@@ -43,7 +43,7 @@ router.get('/', authorize('admin', 'warden'), async (req, res, next) => {
 });
 
 // POST /api/inventory - Add new hostel inventory item (Admin)
-router.post('/', authorize('admin'), async (req, res, next) => {
+router.post('/', authorize('super_admin', 'admin'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const { item_name, category, quantity, unit, reorder_level, unit_cost, location, supplier_name } = req.body;

@@ -5,8 +5,8 @@ const { authenticate, authorize } = require('../middleware/auth');
 const router = express.Router();
 router.use(authenticate);
 
-// GET /api/sos - Warden, Security, Admin see all; Student sees own; Parent sees linked student's alerts
-router.get('/', authorize('admin', 'warden', 'security', 'student', 'parent'), async (req, res, next) => {
+// GET /api/sos - Warden, Security, Hostel Admin, Super Admin see all; Parent sees linked student's historical alerts. Student access DISABLED.
+router.get('/', authorize('super_admin', 'admin', 'warden', 'security', 'parent'), async (req, res, next) => {
   try {
     const { status } = req.query;
     let sql = `
@@ -47,48 +47,16 @@ router.get('/', authorize('admin', 'warden', 'security', 'student', 'parent'), a
   }
 });
 
-// POST /api/sos - Student triggers Emergency SOS Alert
-router.post('/', authorize('student'), async (req, res, next) => {
-  try {
-    const { location, message, severity } = req.body;
-    const loc = (location || 'Hostel Campus').trim();
-    const msg = (message || 'Emergency assistance requested immediately!').trim();
-    const sev = severity === 'high' ? 'high' : 'critical';
-
-    const [result] = await pool.query(
-      'INSERT INTO sos_alerts (triggered_by, student_id, location, message, severity, status) VALUES (?, ?, ?, ?, ?, "active")',
-      [req.user.id, req.user.student_id || null, loc, msg, sev]
-    );
-
-    const payload = {
-      id: result.insertId,
-      triggered_by_name: req.user.full_name,
-      roll_number: req.user.roll_number,
-      student_id: req.user.student_id,
-      location: loc,
-      message: msg,
-      severity: sev,
-      status: 'active',
-      created_at: new Date().toISOString()
-    };
-
-    const io = req.app.get('io');
-    if (io) {
-      io.to('role:warden').to('role:security').to('role:admin').to(`student:${req.user.student_id}`).emit('sos:new', payload);
-    }
-
-    res.status(201).json({
-      success: true,
-      message: 'Emergency SOS alert sent immediately to Warden and Security Staff!',
-      data: payload
-    });
-  } catch (err) {
-    next(err);
-  }
+// POST /api/sos - Student SOS functionality is disabled by policy
+router.post('/', (req, res) => {
+  return res.status(403).json({
+    success: false,
+    message: 'Student SOS functionality has been disabled. Please approach the Warden or Security desk directly for emergencies.'
+  });
 });
 
-// PATCH /api/sos/:id/status - Warden / Security / Admin acknowledges or resolves SOS alert
-router.patch('/:id/status', authorize('warden', 'security', 'admin'), async (req, res, next) => {
+// PATCH /api/sos/:id/status - Warden / Security / Admin / Super Admin acknowledges or resolves SOS alert
+router.patch('/:id/status', authorize('super_admin', 'warden', 'security', 'admin'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const { status, resolution_notes } = req.body;

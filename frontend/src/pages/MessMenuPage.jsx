@@ -10,7 +10,7 @@ const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 export default function MessMenuPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const isStaff = ['admin', 'warden'].includes(user?.role);
+  const isStaff = ['admin', 'warden', 'mess_manager'].includes(user?.role);
 
   const [menus, setMenus] = useState([]);
   const [feedbacks, setFeedbacks] = useState([]);

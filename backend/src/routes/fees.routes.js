@@ -9,7 +9,7 @@ router.use(authenticate);
 const getGatewaySecret = () => process.env.PAYMENT_GATEWAY_KEY_SECRET || 'tqm_q03_sandbox_payment_hmac_secret';
 
 // GET /api/fees - Admin, Warden, Student (own), Parent (read-only linked student ONLY). Security Staff strictly BLOCKED (403).
-router.get('/', authorize('admin', 'warden', 'student', 'parent'), async (req, res, next) => {
+router.get('/', authorize('super_admin', 'admin', 'warden', 'accountant', 'student', 'parent'), async (req, res, next) => {
   try {
     const { status, search } = req.query;
     let sql = `
@@ -83,7 +83,7 @@ router.get('/', authorize('admin', 'warden', 'student', 'parent'), async (req, r
 });
 
 // POST /api/fees - Create new fee invoice (Warden / Admin)
-router.post('/', authorize('warden', 'admin'), async (req, res, next) => {
+router.post('/', authorize('warden', 'admin', 'accountant'), async (req, res, next) => {
   try {
     const { student_id, fee_type, billing_month, amount_due, due_date, description } = req.body;
     if (!student_id || !billing_month || !amount_due || !due_date || Number(amount_due) <= 0) {
@@ -108,7 +108,7 @@ router.post('/', authorize('warden', 'admin'), async (req, res, next) => {
 });
 
 // POST /api/fees/bulk-request - Send fee payment request to All Students or an Individual Student (prevents duplicates)
-router.post('/bulk-request', authorize('warden', 'admin'), async (req, res, next) => {
+router.post('/bulk-request', authorize('warden', 'admin', 'accountant'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const { target_type, student_id, fee_type, billing_month, amount_due, due_date, description } = req.body;
@@ -174,7 +174,7 @@ router.post('/bulk-request', authorize('warden', 'admin'), async (req, res, next
 });
 
 // POST /api/fees/:id/pay - Record a fee payment and update balance
-router.post('/:id/pay', authorize('warden', 'admin'), async (req, res, next) => {
+router.post('/:id/pay', authorize('warden', 'admin', 'accountant'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const { id } = req.params;

@@ -21,7 +21,7 @@ router.get('/', async (req, res, next) => {
       sql += " AND n.target_audience IN ('all', 'students')";
     } else if (req.user.role === 'parent') {
       sql += " AND n.target_audience IN ('all', 'parents')";
-    } else if (req.user.role === 'security') {
+    } else if (['security', 'accountant', 'mess_manager', 'maintenance_staff'].includes(req.user.role)) {
       sql += " AND n.target_audience IN ('all', 'staff')";
     }
 
@@ -39,7 +39,7 @@ router.get('/', async (req, res, next) => {
 });
 
 // POST /api/notices
-router.post('/', authorize('admin', 'warden'), async (req, res, next) => {
+router.post('/', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const { title, content, category, target_audience, event_date, is_pinned } = req.body;
     if (!title || !content) {
@@ -66,7 +66,7 @@ router.post('/', authorize('admin', 'warden'), async (req, res, next) => {
 });
 
 // DELETE /api/notices/:id
-router.delete('/:id', authorize('admin', 'warden'), async (req, res, next) => {
+router.delete('/:id', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     await pool.query('DELETE FROM notices WHERE id = ?', [req.params.id]);
     res.json({ success: true, message: 'Notice deleted.' });

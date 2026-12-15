@@ -6,7 +6,7 @@ const router = express.Router();
 router.use(authenticate);
 
 // GET /api/visitors - Admin, Warden, Security (all), Parent (linked student only, read-only), Student (own)
-router.get('/', authorize('admin', 'warden', 'security', 'parent', 'student'), async (req, res, next) => {
+router.get('/', authorize('super_admin', 'admin', 'warden', 'security', 'parent', 'student'), async (req, res, next) => {
   try {
     const { status, search } = req.query;
     let sql = `
@@ -52,7 +52,7 @@ router.get('/', authorize('admin', 'warden', 'security', 'parent', 'student'), a
 });
 
 // POST /api/visitors/check-in - Security / Warden / Admin logs visitor check-in
-router.post('/check-in', authorize('security', 'warden', 'admin'), async (req, res, next) => {
+router.post('/check-in', authorize('super_admin', 'security', 'warden', 'admin'), async (req, res, next) => {
   try {
     const { student_id, visitor_name, visitor_phone, relationship, purpose, id_proof_type, id_proof_number, notes } = req.body;
     if (!student_id || !visitor_name || !visitor_phone || !purpose) {

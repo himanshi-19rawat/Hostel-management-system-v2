@@ -5,11 +5,15 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
 const DEMO_ACCOUNTS = [
-  { role: 'Administrator', email: 'admin@hosteltqm.edu', password: 'Password@123' },
+  { role: 'Website Admin', email: 'superadmin@hosteltqm.edu', password: 'Password@123' },
+  { role: 'Hostel Admin', email: 'admin@hosteltqm.edu', password: 'Password@123' },
   { role: 'Warden', email: 'warden@hosteltqm.edu', password: 'Password@123' },
   { role: 'Student', email: 'student@hosteltqm.edu', password: 'Password@123' },
-  { role: 'Parent', email: 'parent@hosteltqm.edu', password: 'Password@123' },
-  { role: 'Security Staff', email: 'security@hosteltqm.edu', password: 'Password@123' }
+  { role: 'Accountant', email: 'accountant@hosteltqm.edu', password: 'Password@123' },
+  { role: 'Mess Manager', email: 'mess@hosteltqm.edu', password: 'Password@123' },
+  { role: 'Maintenance', email: 'maintenance@hosteltqm.edu', password: 'Password@123' },
+  { role: 'Security Staff', email: 'security@hosteltqm.edu', password: 'Password@123' },
+  { role: 'Parent', email: 'parent@hosteltqm.edu', password: 'Password@123' }
 ];
 
 export default function LoginPage() {
@@ -85,6 +89,9 @@ export default function LoginPage() {
             </div>
             <p className="text-[11px] text-slate-400 mt-2.5">
               Demo password: <code className="text-slate-200">Password@123</code>
+            </p>
+            <p className="text-[10px] text-slate-400/90 mt-1">
+              Note: Vendor / Supplier is an external non-login stakeholder managed via Mess Inventory records.
             </p>
           </div>
         </div>

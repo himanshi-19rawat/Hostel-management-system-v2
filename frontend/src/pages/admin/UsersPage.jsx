@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react';
 import { UserPlus, Search, Power } from 'lucide-react';
 import api from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge, LoadingSpinner, EmptyState, Modal, Pagination } from '../../components/UI';
 
 export default function UsersPage() {
+  const { user: currentUser } = useAuth();
+  const isSuperAdmin = currentUser?.role === 'super_admin';
   const { showToast } = useToast();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -106,10 +109,14 @@ export default function UsersPage() {
               className="input-field pl-10"
             />
           </div>
-          <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="input-field sm:w-44">
+          <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="input-field sm:w-48">
             <option value="all">All Roles</option>
-            <option value="admin">Administrator</option>
+            <option value="super_admin">Website Admin</option>
+            <option value="admin">Hostel Admin</option>
             <option value="warden">Warden</option>
+            <option value="accountant">Accountant</option>
+            <option value="mess_manager">Mess Manager</option>
+            <option value="maintenance_staff">Maintenance Staff</option>
             <option value="student">Student</option>
             <option value="parent">Parent</option>
             <option value="security">Security Staff</option>
@@ -145,9 +152,10 @@ export default function UsersPage() {
                           <select
                             value={u.designation || 'Normal Warden'}
                             onChange={(e) => updateDesignation(u.id, e.target.value)}
-                            className="ml-2 input-field w-36 py-0.5 px-2 text-xs inline-block"
+                            className="ml-2 input-field w-40 py-0.5 px-2 text-xs inline-block"
                           >
                             <option value="Normal Warden">Normal Warden</option>
+                            <option value="Assistant Warden">Assistant Warden</option>
                             <option value="Head Warden">Head Warden</option>
                           </select>
                         )}
@@ -187,8 +195,12 @@ export default function UsersPage() {
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Role</label>
               <select className="input-field" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                <option value="admin">Administrator</option>
+                {isSuperAdmin && <option value="super_admin">Website Admin (Super Admin)</option>}
+                {isSuperAdmin && <option value="admin">Hostel Admin</option>}
                 <option value="warden">Warden</option>
+                <option value="accountant">Accountant</option>
+                <option value="mess_manager">Mess Manager</option>
+                <option value="maintenance_staff">Maintenance Staff</option>
                 <option value="parent">Parent</option>
                 <option value="security">Security Staff</option>
                 <option value="student">Student</option>
@@ -218,6 +230,7 @@ export default function UsersPage() {
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Warden Designation</label>
               <select className="input-field" value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })}>
                 <option value="Normal Warden">Normal Warden</option>
+                <option value="Assistant Warden">Assistant Warden</option>
                 <option value="Head Warden">Head Warden</option>
               </select>
             </div>

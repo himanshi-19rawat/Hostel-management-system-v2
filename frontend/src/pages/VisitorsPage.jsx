@@ -17,7 +17,7 @@ export default function VisitorsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
 
-  const canManage = ['security', 'warden', 'admin'].includes(user?.role);
+  const canManage = ['super_admin', 'security', 'warden', 'admin'].includes(user?.role);
 
   const emptyForm = {
     student_id: '', visitor_name: '', visitor_phone: '', relationship: 'Relative', purpose: '', id_proof_type: 'Aadhaar', id_proof_number: '', notes: ''

@@ -13,17 +13,13 @@ export default function SosAlertsPage() {
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [location, setLocation] = useState('');
-  const [message, setMessage] = useState('');
-  const [triggering, setTriggering] = useState(false);
-
-  const isResponder = ['warden', 'security', 'admin'].includes(user?.role);
+  const isResponder = ['super_admin', 'warden', 'security', 'admin'].includes(user?.role);
 
   const loadAlerts = async () => {
     setLoading(true);
     try {
       const res = await api.get('/sos');
-      setAlerts(res.data.data);
+      setAlerts(Array.isArray(res.data?.data) ? res.data.data : []);
     } catch {
       showToast('Failed to load SOS alerts', 'error');
     } finally {
@@ -40,25 +36,6 @@ export default function SosAlertsPage() {
       loadAlerts();
     }
   }, [lastEvent]);
-
-  const handleTrigger = async (e) => {
-    e.preventDefault();
-    setTriggering(true);
-    try {
-      const res = await api.post('/sos', {
-        location: location || 'Hostel Room / Corridor',
-        message: message || 'Immediate emergency assistance needed!'
-      });
-      showToast(res.data.message);
-      setLocation('');
-      setMessage('');
-      loadAlerts();
-    } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to trigger SOS', 'error');
-    } finally {
-      setTriggering(false);
-    }
-  };
 
   const handleStatus = async (id, status) => {
     try {
@@ -84,19 +61,6 @@ export default function SosAlertsPage() {
           <Radio className="w-3.5 h-3.5" /> {connected ? 'Live Alerts Connected' : 'Connecting...'}
         </span>
       </div>
-
-      {user?.role === 'student' && (
-        <form onSubmit={handleTrigger} className="card p-5 border-rose-300 dark:border-rose-800 bg-rose-50/40 dark:bg-rose-950/20 space-y-3">
-          <h3 className="text-sm font-bold text-rose-800 dark:text-rose-200">Trigger Emergency SOS Alert</h3>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <input placeholder="Your Location (e.g., Room A-101)" className="input-field" value={location} onChange={(e) => setLocation(e.target.value)} />
-            <input placeholder="Brief Emergency Details" className="input-field" value={message} onChange={(e) => setMessage(e.target.value)} />
-          </div>
-          <button type="submit" disabled={triggering} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm shadow">
-            <ShieldAlert className="w-4 h-4" /> {triggering ? 'Sending SOS...' : 'SEND EMERGENCY SOS NOW'}
-          </button>
-        </form>
-      )}
 
       <div className="card">
         {loading ? <LoadingSpinner /> : alerts.length === 0 ? <EmptyState title="No emergency alerts" subtitle="All clear across the hostel campus." /> : (

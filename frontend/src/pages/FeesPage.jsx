@@ -41,13 +41,14 @@ export default function FeesPage() {
   const [invForm, setInvForm] = useState(createEmptyInvoice);
   const [payForm, setPayForm] = useState({ amount: '', payment_method: 'UPI', transaction_ref: '', notes: '' });
 
-  const isStaff = ['admin', 'warden'].includes(user?.role);
+  const isStaff = ['admin', 'warden', 'accountant'].includes(user?.role);
+  const canLoadStudents = ['super_admin', 'admin', 'warden'].includes(user?.role);
 
   const loadData = async () => {
     setLoading(true);
     try {
       const reqs = [api.get('/fees', { params: { status: statusFilter, search } })];
-      if (isStaff) reqs.push(api.get('/admin/students'));
+      if (canLoadStudents) reqs.push(api.get('/admin/students'));
       const [fRes, sRes] = await Promise.all(reqs);
       setRecords(fRes.data.data);
       setPayments(fRes.data.payments || []);

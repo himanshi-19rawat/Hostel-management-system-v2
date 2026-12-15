@@ -9,6 +9,166 @@ router.get('/summary', authenticate, async (req, res, next) => {
   try {
     const { role, id: userId, student_id: studentId, linked_student_ids: linkedIds } = req.user;
 
+    if (role === 'super_admin') {
+      const [[studentsCount]] = await pool.query(
+        'SELECT COUNT(*) AS total FROM student_profiles sp JOIN users u ON sp.user_id = u.id WHERE u.is_active = 1'
+      );
+      const [[roomsStats]] = await pool.query('SELECT COUNT(*) AS total_rooms, COALESCE(SUM(capacity), 0) AS total_beds FROM rooms');
+      const [[allocStats]] = await pool.query("SELECT COUNT(DISTINCT room_id) AS occupied_rooms, COUNT(*) AS occupied_beds FROM room_allocations WHERE status = 'active'");
+      const [[usersCount]] = await pool.query('SELECT COUNT(*) AS total, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active_users FROM users');
+      const [[hostelAdmins]] = await pool.query("SELECT COUNT(*) AS total FROM users WHERE role = 'admin'");
+      const [[tqmStats]] = await pool.query('SELECT COALESCE(ROUND(AVG(rating), 2), 0) AS avg_rating, COUNT(*) AS total_feedback FROM tqm_feedback');
+      const [[complaintStats]] = await pool.query("SELECT COUNT(*) AS open_complaints FROM complaints WHERE status IN ('open', 'in_progress')");
+      const [roleBreakdown] = await pool.query('SELECT role, COUNT(*) AS count FROM users GROUP BY role ORDER BY count DESC');
+      const [recentUsers] = await pool.query('SELECT id, full_name, email, role, designation, is_active, created_at FROM users ORDER BY created_at DESC LIMIT 8');
+      const [settingsRows] = await pool.query('SELECT setting_key, setting_value FROM hostel_settings');
+      const hostelInfo = settingsRows.reduce((acc, row) => {
+        acc[row.setting_key] = row.setting_value;
+        return acc;
+      }, {});
+
+      return res.json({
+        success: true,
+        role,
+        stats: {
+          total_users: usersCount.total,
+          active_users: Number(usersCount.active_users || 0),
+          hostel_admins: hostelAdmins.total,
+          total_students: studentsCount.total,
+          total_rooms: roomsStats.total_rooms,
+          occupied_rooms: allocStats.occupied_rooms,
+          available_beds: Math.max(0, roomsStats.total_beds - allocStats.occupied_beds),
+          open_complaints: complaintStats.open_complaints,
+          tqm_avg_rating: Number(tqmStats.avg_rating),
+          tqm_total_feedback: tqmStats.total_feedback
+        },
+        hostelInfo,
+        roleBreakdown,
+        recentUsers
+      });
+    }
+
+    if (role === 'accountant') {
+      const [[feeSummary]] = await pool.query(`
+        SELECT
+          COUNT(*) AS total_invoices,
+          COALESCE(SUM(amount_due), 0) AS total_billed,
+          COALESCE(SUM(amount_paid), 0) AS total_collected,
+          COALESCE(SUM(amount_due - amount_paid), 0) AS total_pending,
+          SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_count,
+          SUM(CASE WHEN status != 'paid' AND due_date < CURDATE() THEN 1 ELSE 0 END) AS overdue_count
+        FROM fee_records
+      `);
+      const [recentPayments] = await pool.query(`
+        SELECT fp.id, fp.amount, fp.payment_method, fp.transaction_ref AS reference_number, fp.payment_date AS paid_at,
+               fp.verification_status, fr.invoice_number, fr.billing_month, u.full_name AS student_name, sp.roll_number
+        FROM fee_payments fp
+        JOIN fee_records fr ON fp.fee_record_id = fr.id
+        JOIN student_profiles sp ON fr.student_id = sp.id
+        JOIN users u ON sp.user_id = u.id
+        ORDER BY fp.payment_date DESC, fp.id DESC LIMIT 8
+      `);
+      const [pendingDues] = await pool.query(`
+        SELECT fr.id, fr.invoice_number, fr.fee_type, fr.billing_month, fr.amount_due, fr.amount_paid,
+               (fr.amount_due - fr.amount_paid) AS balance, fr.due_date, fr.status,
+               u.full_name AS student_name, sp.roll_number
+        FROM fee_records fr
+        JOIN student_profiles sp ON fr.student_id = sp.id
+        JOIN users u ON sp.user_id = u.id
+        WHERE fr.status != 'paid'
+        ORDER BY fr.due_date ASC LIMIT 8
+      `);
+      return res.json({
+        success: true,
+        role,
+        erp_note: 'Core university accounting is managed by the University ERP. Live ERP sync is not connected in this hostel module.',
+        stats: {
+          total_invoices: feeSummary.total_invoices,
+          total_billed: Number(feeSummary.total_billed),
+          total_collected: Number(feeSummary.total_collected),
+          total_pending: Number(feeSummary.total_pending),
+          paid_count: Number(feeSummary.paid_count || 0),
+          overdue_count: Number(feeSummary.overdue_count || 0)
+        },
+        recentPayments,
+        pendingDues
+      });
+    }
+
+    if (role === 'mess_manager') {
+      const [[invStats]] = await pool.query(`
+        SELECT COUNT(*) AS total_items,
+               SUM(CASE WHEN quantity <= reorder_level THEN 1 ELSE 0 END) AS low_stock_count
+        FROM mess_inventory
+      `);
+      const [[fbStats]] = await pool.query('SELECT COUNT(*) AS total_feedback, COALESCE(ROUND(AVG(rating), 2), 0) AS avg_rating FROM mess_feedback');
+      const [[foodComp]] = await pool.query("SELECT COUNT(*) AS open_count FROM complaints WHERE category = 'Mess Quality' AND status IN ('open', 'in_progress')");
+      const [lowStockItems] = await pool.query('SELECT id, item_name, category, quantity, unit, reorder_level, supplier_name FROM mess_inventory WHERE quantity <= reorder_level ORDER BY quantity ASC LIMIT 8');
+      const [recentFeedback] = await pool.query(`
+        SELECT mf.id, mf.meal_type, mf.rating, mf.comments AS comment, mf.created_at, u.full_name AS student_name
+        FROM mess_feedback mf
+        JOIN student_profiles sp ON mf.student_id = sp.id
+        JOIN users u ON sp.user_id = u.id
+        ORDER BY mf.created_at DESC LIMIT 6
+      `);
+      const [foodComplaints] = await pool.query(`
+        SELECT c.id, c.title, c.priority, c.status, c.created_at, u.full_name AS student_name
+        FROM complaints c
+        JOIN student_profiles sp ON c.student_id = sp.id
+        JOIN users u ON sp.user_id = u.id
+        WHERE c.category = 'Mess Quality'
+        ORDER BY FIELD(c.status, 'open', 'in_progress', 'resolved', 'closed'), c.created_at DESC LIMIT 6
+      `);
+      return res.json({
+        success: true,
+        role,
+        stats: {
+          total_items: invStats.total_items,
+          low_stock_count: Number(invStats.low_stock_count || 0),
+          avg_rating: Number(fbStats.avg_rating),
+          total_feedback: fbStats.total_feedback,
+          open_food_complaints: foodComp.open_count
+        },
+        lowStockItems,
+        recentFeedback,
+        foodComplaints
+      });
+    }
+
+    if (role === 'maintenance_staff') {
+      const [[mStats]] = await pool.query(`
+        SELECT
+          COUNT(*) AS total_requests,
+          SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_count,
+          SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) AS in_progress_count,
+          SUM(CASE WHEN status IN ('resolved', 'closed') THEN 1 ELSE 0 END) AS resolved_count
+        FROM complaints WHERE request_kind = 'maintenance'
+      `);
+      const [activeRequests] = await pool.query(`
+        SELECT c.id, c.category, c.title, c.asset_location, c.priority, c.status, c.created_at,
+               u.full_name AS student_name, r.room_number,
+               GREATEST(0, TIMESTAMPDIFF(HOUR, c.created_at, COALESCE(c.resolved_at, NOW()))) AS age_hours
+        FROM complaints c
+        JOIN student_profiles sp ON c.student_id = sp.id
+        JOIN users u ON sp.user_id = u.id
+        LEFT JOIN room_allocations ra ON ra.student_id = sp.id AND ra.status = 'active'
+        LEFT JOIN rooms r ON ra.room_id = r.id
+        WHERE c.request_kind = 'maintenance'
+        ORDER BY FIELD(c.status, 'open', 'in_progress', 'resolved', 'closed'), c.created_at DESC LIMIT 10
+      `);
+      return res.json({
+        success: true,
+        role,
+        stats: {
+          total_requests: mStats.total_requests,
+          open_count: Number(mStats.open_count || 0),
+          in_progress_count: Number(mStats.in_progress_count || 0),
+          resolved_count: Number(mStats.resolved_count || 0)
+        },
+        activeRequests
+      });
+    }
+
     if (role === 'admin') {
       const [[studentsCount]] = await pool.query(
         'SELECT COUNT(*) AS total FROM student_profiles sp JOIN users u ON sp.user_id = u.id WHERE u.is_active = 1'

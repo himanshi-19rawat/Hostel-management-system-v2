@@ -37,7 +37,7 @@ router.get('/students', authorize('security', 'warden', 'admin'), async (req, re
 });
 
 // GET /api/gate/logs
-router.get('/logs', authorize('security', 'warden', 'admin', 'parent', 'student'), async (req, res, next) => {
+router.get('/logs', authorize('super_admin', 'security', 'warden', 'admin', 'parent', 'student'), async (req, res, next) => {
   try {
     const { action_type, search } = req.query;
     let sql = `

@@ -12,7 +12,7 @@ const isTimeHHMM = (val) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(val || '').t
 router.use(authenticate);
 
 // GET /api/admin/users
-router.get('/users', authorize('admin'), async (req, res, next) => {
+router.get('/users', authorize('super_admin', 'admin'), async (req, res, next) => {
   try {
     const { role, search } = req.query;
     let sql = 'SELECT id, full_name, email, role, designation, phone, is_active, last_login, created_at FROM users WHERE 1=1';
@@ -37,23 +37,29 @@ router.get('/users', authorize('admin'), async (req, res, next) => {
 });
 
 // POST /api/admin/users
-router.post('/users', authorize('admin'), async (req, res, next) => {
+router.post('/users', authorize('super_admin', 'admin'), async (req, res, next) => {
   try {
     const { full_name, email, password, role, designation, phone } = req.body;
     if (!full_name || !email || !password || !role) {
       return res.status(400).json({ success: false, message: 'full_name, email, password, and role are required.' });
     }
-    const validRoles = ['admin', 'warden', 'student', 'parent', 'security'];
+    const validRoles = ['super_admin', 'admin', 'warden', 'student', 'parent', 'security', 'accountant', 'mess_manager', 'maintenance_staff'];
     if (!validRoles.includes(role)) {
       return res.status(400).json({ success: false, message: 'Invalid role specified.' });
+    }
+    if (role === 'super_admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ success: false, message: 'Only Website Admin (Super Admin) can create Super Admin accounts.' });
+    }
+    if (role === 'admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ success: false, message: 'Only Website Admin (Super Admin) can create Hostel Admin accounts.' });
     }
     if (!isTenDigits(phone)) {
       return res.status(400).json({ success: false, message: 'Phone number must be exactly 10 digits.' });
     }
 
     const finalDesignation = role === 'warden'
-      ? (['Normal Warden', 'Head Warden'].includes(designation) ? designation : 'Normal Warden')
-      : null;
+      ? (['Normal Warden', 'Assistant Warden', 'Head Warden'].includes(designation) ? designation : 'Normal Warden')
+      : (designation || null);
 
     const hash = await bcrypt.hash(password, 10);
     const [result] = await pool.query(
@@ -72,12 +78,12 @@ router.post('/users', authorize('admin'), async (req, res, next) => {
 });
 
 // PATCH /api/admin/users/:id/designation - Update Warden designation
-router.patch('/users/:id/designation', authorize('admin'), async (req, res, next) => {
+router.patch('/users/:id/designation', authorize('super_admin', 'admin'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const { designation } = req.body;
-    if (!['Normal Warden', 'Head Warden'].includes(designation)) {
-      return res.status(400).json({ success: false, message: "Designation must be 'Normal Warden' or 'Head Warden'." });
+    if (!['Normal Warden', 'Assistant Warden', 'Head Warden'].includes(designation)) {
+      return res.status(400).json({ success: false, message: "Designation must be 'Normal Warden', 'Assistant Warden', or 'Head Warden'." });
     }
     const [[user]] = await pool.query("SELECT id, role FROM users WHERE id = ? AND role = 'warden'", [id]);
     if (!user) {
@@ -91,17 +97,21 @@ router.patch('/users/:id/designation', authorize('admin'), async (req, res, next
 });
 
 // PATCH /api/admin/users/:id/toggle
-router.patch('/users/:id/toggle', authorize('admin'), async (req, res, next) => {
+router.patch('/users/:id/toggle', authorize('super_admin', 'admin'), async (req, res, next) => {
   try {
     const { id } = req.params;
     if (Number(id) === req.user.id) {
-      return res.status(400).json({ success: false, message: 'You cannot deactivate your own admin account.' });
+      return res.status(400).json({ success: false, message: 'You cannot deactivate your own account.' });
+    }
+    const [[target]] = await pool.query('SELECT id, role FROM users WHERE id = ?', [id]);
+    if (!target) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+    if (target.role === 'super_admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ success: false, message: 'Only Website Admin can modify Super Admin accounts.' });
     }
     await pool.query('UPDATE users SET is_active = NOT is_active WHERE id = ?', [id]);
     const [[updated]] = await pool.query('SELECT id, full_name, is_active FROM users WHERE id = ?', [id]);
-    if (!updated) {
-      return res.status(404).json({ success: false, message: 'User not found.' });
-    }
     res.json({
       success: true,
       message: `User ${updated.is_active ? 'activated' : 'deactivated'} successfully.`,
@@ -113,7 +123,7 @@ router.patch('/users/:id/toggle', authorize('admin'), async (req, res, next) => 
 });
 
 // GET /api/admin/students (also accessible by warden for attendance/fees)
-router.get('/students', authorize('admin', 'warden'), async (req, res, next) => {
+router.get('/students', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const { search, presence } = req.query;
     let sql = `
@@ -327,7 +337,7 @@ router.get('/settings', async (req, res, next) => {
 });
 
 // PUT /api/admin/settings
-router.put('/settings', authorize('admin'), async (req, res, next) => {
+router.put('/settings', authorize('super_admin', 'admin'), async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
     const { settings } = req.body; // Array of { setting_key, setting_value }

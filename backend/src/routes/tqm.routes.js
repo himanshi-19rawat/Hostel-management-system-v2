@@ -6,7 +6,7 @@ const router = express.Router();
 router.use(authenticate);
 
 // GET /api/tqm/feedback - Admin/Warden see all; Student/Parent see ONLY their own feedback; Security blocked
-router.get('/feedback', authorize('admin', 'warden', 'student', 'parent'), async (req, res, next) => {
+router.get('/feedback', authorize('super_admin', 'admin', 'warden', 'student', 'parent'), async (req, res, next) => {
   try {
     let sql = `
       SELECT tf.*, u.full_name AS user_name, u.role AS user_role
@@ -15,7 +15,7 @@ router.get('/feedback', authorize('admin', 'warden', 'student', 'parent'), async
     `;
     const params = [];
 
-    if (!['admin', 'warden'].includes(req.user.role)) {
+    if (!['super_admin', 'admin', 'warden'].includes(req.user.role)) {
       sql += ' WHERE tf.user_id = ?';
       params.push(req.user.id);
     }
@@ -47,7 +47,7 @@ router.post('/feedback', authorize('admin', 'warden', 'student', 'parent'), asyn
 });
 
 // GET /api/tqm/analytics - Admin & Warden only
-router.get('/analytics', authorize('admin', 'warden'), async (req, res, next) => {
+router.get('/analytics', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const [areaRatings] = await pool.query(`
       SELECT service_area, ROUND(AVG(rating), 2) AS avg_rating, COUNT(*) AS responses
@@ -111,7 +111,7 @@ router.get('/analytics', authorize('admin', 'warden'), async (req, res, next) =>
 });
 
 // GET /api/tqm/pareto?from=YYYY-MM-DD&to=YYYY-MM-DD - 80/20 Pareto Analysis on real complaints (Admin & Warden)
-router.get('/pareto', authorize('admin', 'warden'), async (req, res, next) => {
+router.get('/pareto', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const { from, to } = req.query;
     let sql = 'SELECT category, COUNT(*) AS count FROM complaints WHERE 1=1';
@@ -159,7 +159,7 @@ router.get('/pareto', authorize('admin', 'warden'), async (req, res, next) => {
 });
 
 // GET /api/tqm/pdca - List all PDCA improvement cycles (Admin & Warden)
-router.get('/pdca', authorize('admin', 'warden'), async (req, res, next) => {
+router.get('/pdca', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const { phase } = req.query;
     let sql = `

@@ -8,7 +8,7 @@ import { LoadingSpinner, EmptyState } from '../components/UI';
 export default function IdCardPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const isStaff = ['admin', 'warden'].includes(user?.role);
+  const isStaff = ['super_admin', 'admin', 'warden'].includes(user?.role);
 
   const [students, setStudents] = useState([]);
   const [selectedId, setSelectedId] = useState('');

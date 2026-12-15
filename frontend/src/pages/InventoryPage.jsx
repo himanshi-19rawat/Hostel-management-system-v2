@@ -21,7 +21,7 @@ export default function InventoryPage() {
   const [form, setForm] = useState(emptyForm);
   const [txForm, setTxForm] = useState({ quantity: '', notes: '' });
 
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = ['super_admin', 'admin'].includes(user?.role);
 
   const loadData = async () => {
     setLoading(true);

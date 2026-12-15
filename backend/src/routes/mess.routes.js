@@ -20,7 +20,7 @@ router.get('/menu', async (req, res, next) => {
 });
 
 // PUT /api/mess/menu - Add or update a meal in the weekly mess menu (Warden / Admin)
-router.put('/menu', authorize('warden', 'admin'), async (req, res, next) => {
+router.put('/menu', authorize('warden', 'admin', 'mess_manager'), async (req, res, next) => {
   try {
     const { day_of_week, meal_type, menu_items } = req.body;
     if (!day_of_week || !meal_type || !menu_items) {
@@ -39,7 +39,7 @@ router.put('/menu', authorize('warden', 'admin'), async (req, res, next) => {
 });
 
 // GET /api/mess/feedback - Warden/Admin see all, Student sees own
-router.get('/feedback', authorize('admin', 'warden', 'student'), async (req, res, next) => {
+router.get('/feedback', authorize('super_admin', 'admin', 'warden', 'mess_manager', 'student'), async (req, res, next) => {
   try {
     let sql = `
       SELECT mf.*, sp.roll_number, u.full_name AS student_name
@@ -79,7 +79,7 @@ router.post('/feedback', authorize('student'), async (req, res, next) => {
 });
 
 // GET /api/mess/suppliers - Distinct existing suppliers
-router.get('/suppliers', authorize('admin', 'warden'), async (req, res, next) => {
+router.get('/suppliers', authorize('super_admin', 'admin', 'warden', 'mess_manager'), async (req, res, next) => {
   try {
     const [rows] = await pool.query(
       "SELECT DISTINCT supplier_name FROM mess_inventory WHERE supplier_name IS NOT NULL AND TRIM(supplier_name) != '' ORDER BY supplier_name ASC"
@@ -91,7 +91,7 @@ router.get('/suppliers', authorize('admin', 'warden'), async (req, res, next) =>
 });
 
 // GET /api/mess
-router.get('/', authorize('admin', 'warden'), async (req, res, next) => {
+router.get('/', authorize('super_admin', 'admin', 'warden', 'mess_manager'), async (req, res, next) => {
   try {
     const { category, search, low_stock } = req.query;
     let sql = 'SELECT * FROM mess_inventory WHERE 1=1';
@@ -118,7 +118,7 @@ router.get('/', authorize('admin', 'warden'), async (req, res, next) => {
 });
 
 // POST /api/mess
-router.post('/', authorize('warden', 'admin'), async (req, res, next) => {
+router.post('/', authorize('warden', 'admin', 'mess_manager'), async (req, res, next) => {
   try {
     const { item_name, category, quantity, unit, reorder_level, unit_cost, supplier_name } = req.body;
     if (!item_name || quantity === undefined || !unit) {
@@ -136,7 +136,7 @@ router.post('/', authorize('warden', 'admin'), async (req, res, next) => {
 });
 
 // PATCH /api/mess/:id - Update stock quantity or details
-router.patch('/:id', authorize('warden', 'admin'), async (req, res, next) => {
+router.patch('/:id', authorize('warden', 'admin', 'mess_manager'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const { quantity, reorder_level, unit_cost, supplier_name, restock } = req.body;
@@ -159,7 +159,7 @@ router.patch('/:id', authorize('warden', 'admin'), async (req, res, next) => {
 });
 
 // DELETE /api/mess/:id
-router.delete('/:id', authorize('warden', 'admin'), async (req, res, next) => {
+router.delete('/:id', authorize('warden', 'admin', 'mess_manager'), async (req, res, next) => {
   try {
     await pool.query('DELETE FROM mess_inventory WHERE id = ?', [req.params.id]);
     res.json({ success: true, message: 'Inventory item deleted.' });

@@ -84,9 +84,15 @@ async function fetchReportData(type) {
 }
 
 // GET /api/reports/export?type=students&format=pdf|xlsx
-router.get('/export', authorize('admin', 'warden'), async (req, res, next) => {
+router.get('/export', authorize('super_admin', 'admin', 'warden', 'accountant', 'mess_manager'), async (req, res, next) => {
   try {
     const type = req.query.type || 'students';
+    if (req.user.role === 'accountant' && type !== 'fees') {
+      return res.status(403).json({ success: false, message: 'Accountants can only export fee reports.' });
+    }
+    if (req.user.role === 'mess_manager' && !['inventory', 'complaints'].includes(type)) {
+      return res.status(403).json({ success: false, message: 'Mess Managers can only export inventory or mess-related reports.' });
+    }
     const format = (req.query.format || 'pdf').toLowerCase();
     const { title, columns, rows } = await fetchReportData(type);
 

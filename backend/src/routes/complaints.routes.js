@@ -9,7 +9,7 @@ const VALID_PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 const VALID_STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 
 // GET /api/complaints (supports ?kind=complaint|maintenance)
-router.get('/', authorize('admin', 'warden', 'student'), async (req, res, next) => {
+router.get('/', authorize('super_admin', 'admin', 'warden', 'student', 'mess_manager', 'maintenance_staff'), async (req, res, next) => {
   try {
     const { status, category, priority, kind } = req.query;
     let sql = `
@@ -27,8 +27,15 @@ router.get('/', authorize('admin', 'warden', 'student'), async (req, res, next) 
     const params = [];
 
     if (req.user.role === 'student') {
+      if (!req.user.student_id) {
+        return res.json({ success: true, data: [] });
+      }
       sql += ' AND c.student_id = ?';
       params.push(req.user.student_id);
+    } else if (req.user.role === 'mess_manager') {
+      sql += " AND c.category = 'Mess Quality'";
+    } else if (req.user.role === 'maintenance_staff') {
+      sql += " AND c.request_kind = 'maintenance'";
     }
     if (kind && ['complaint', 'maintenance'].includes(kind)) {
       sql += ' AND c.request_kind = ?';
@@ -91,8 +98,8 @@ router.post('/', authorize('student'), async (req, res, next) => {
   }
 });
 
-// PATCH /api/complaints/:id/status - Warden/Admin updates status, resolution notes, and resolution time
-router.patch('/:id/status', authorize('warden', 'admin'), async (req, res, next) => {
+// PATCH /api/complaints/:id/status - Authorized staff updates status, resolution notes, and resolution time
+router.patch('/:id/status', authorize('super_admin', 'warden', 'admin', 'mess_manager', 'maintenance_staff'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const { status, resolution_notes } = req.body;
@@ -100,9 +107,18 @@ router.patch('/:id/status', authorize('warden', 'admin'), async (req, res, next)
       return res.status(400).json({ success: false, message: 'Invalid complaint status.' });
     }
 
-    const [[comp]] = await pool.query('SELECT id, student_id, title, created_at, resolved_at FROM complaints WHERE id = ?', [id]);
+    const [[comp]] = await pool.query(
+      'SELECT id, student_id, title, category, request_kind, created_at, resolved_at FROM complaints WHERE id = ?',
+      [id]
+    );
     if (!comp) {
       return res.status(404).json({ success: false, message: 'Complaint not found.' });
+    }
+    if (req.user.role === 'mess_manager' && comp.category !== 'Mess Quality') {
+      return res.status(403).json({ success: false, message: 'Mess Managers can only update Mess Quality complaints.' });
+    }
+    if (req.user.role === 'maintenance_staff' && comp.request_kind !== 'maintenance') {
+      return res.status(403).json({ success: false, message: 'Maintenance Staff can only update maintenance requests.' });
     }
 
     const isResolved = ['resolved', 'closed'].includes(status);

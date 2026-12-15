@@ -10,6 +10,23 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 
 const ROLE_NAV = {
+  super_admin: [
+    { to: '/dashboard', label: 'Super Admin Dashboard', icon: LayoutDashboard },
+    { to: '/search', label: 'System Search', icon: Search },
+    { to: '/admin/users', label: 'Hostel Admins & Users', icon: Users },
+    { to: '/admin/students', label: 'Students & Parents', icon: UserCheck },
+    { to: '/admin/rooms', label: 'Rooms & Allocations', icon: BedDouble },
+    { to: '/fees', label: 'Fee Monitoring', icon: Receipt },
+    { to: '/inventory', label: 'Hostel Inventory', icon: Package },
+    { to: '/mess', label: 'Mess Inventory', icon: UtensilsCrossed },
+    { to: '/complaints', label: 'Complaints & Maint.', icon: MessageSquareWarning },
+    { to: '/visitors', label: 'Visitor Monitoring', icon: UserPlus },
+    { to: '/performance', label: 'Performance & Activity', icon: Activity },
+    { to: '/sos', label: 'Emergency Alerts', icon: ShieldAlert },
+    { to: '/notices', label: 'System Notices', icon: Bell },
+    { to: '/tqm', label: 'Reports & TQM Analytics', icon: BarChart3 },
+    { to: '/admin/settings', label: 'Global Settings', icon: Settings }
+  ],
   admin: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/search', label: 'Advanced Search', icon: Search },
@@ -40,6 +57,23 @@ const ROLE_NAV = {
     { to: '/notices', label: 'Notices & Events', icon: Bell },
     { to: '/tqm', label: 'Reports & Analytics', icon: BarChart3 }
   ],
+  accountant: [
+    { to: '/dashboard', label: 'Fee Dashboard', icon: LayoutDashboard },
+    { to: '/fees', label: 'Fee Status & Payments', icon: Receipt },
+    { to: '/notices', label: 'Hostel Notices', icon: Bell }
+  ],
+  mess_manager: [
+    { to: '/dashboard', label: 'Mess Dashboard', icon: LayoutDashboard },
+    { to: '/mess-menu', label: 'Mess Menu & Feedback', icon: UtensilsCrossed },
+    { to: '/mess', label: 'Mess Inventory', icon: Package },
+    { to: '/complaints', label: 'Food Complaints', icon: MessageSquareWarning },
+    { to: '/notices', label: 'Staff Notices', icon: Bell }
+  ],
+  maintenance_staff: [
+    { to: '/dashboard', label: 'Maintenance Dashboard', icon: LayoutDashboard },
+    { to: '/complaints', label: 'Maintenance Requests', icon: MessageSquareWarning },
+    { to: '/notices', label: 'Staff Notices', icon: Bell }
+  ],
   student: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/id-card', label: 'My Hostel ID Card', icon: IdCard },
@@ -50,7 +84,6 @@ const ROLE_NAV = {
     { to: '/mess-menu', label: 'Mess Menu & Feedback', icon: UtensilsCrossed },
     { to: '/complaints', label: 'Complaints & Maint.', icon: MessageSquareWarning },
     { to: '/tqm', label: 'Quality Feedback', icon: Star },
-    { to: '/sos', label: 'Emergency SOS', icon: ShieldAlert },
     { to: '/notices', label: 'Notices & Calendar', icon: Bell }
   ],
   parent: [
@@ -78,8 +111,12 @@ const ROLE_NAV = {
 };
 
 const ROLE_LABELS = {
-  admin: 'Administrator Portal',
+  super_admin: 'Website Admin (Super Admin)',
+  admin: 'Hostel Admin Portal',
   warden: 'Warden Portal',
+  accountant: 'Accountant (ERP Liaison)',
+  mess_manager: 'Mess Manager Portal',
+  maintenance_staff: 'Maintenance Staff Portal',
   student: 'Student Portal',
   parent: 'Parent Portal (Read-Only)',
   security: 'Security Gate Console'
@@ -191,14 +228,6 @@ export default function Layout({ children }) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            {user?.role === 'student' && (
-              <button
-                onClick={() => navigate('/sos')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm"
-              >
-                <ShieldAlert className="w-3.5 h-3.5" /> SOS
-              </button>
-            )}
             <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-navy-50 text-navy-800 dark:bg-slate-800 dark:text-blue-300 capitalize">
               {user?.designation || user?.role}
             </span>

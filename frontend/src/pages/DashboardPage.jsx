@@ -66,6 +66,218 @@ export default function DashboardPage() {
   if (loading) return <LoadingSpinner text="Loading your dashboard..." />;
   if (!data) return <EmptyState title="Dashboard unavailable" />;
 
+  // 0. WEBSITE ADMIN (SUPER ADMIN) DASHBOARD
+  if (user.role === 'super_admin') {
+    const s = data.stats;
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Website Admin (Super Admin) Dashboard</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            System-wide administration, Hostel Admin management, global configuration, and monitoring
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <StatCard title="Total Users" value={s.total_users} subtitle={`${s.active_users} active accounts`} icon={Users} accent="navy" onClick={() => navigate('/admin/users')} />
+          <StatCard title="Hostel Admins" value={s.hostel_admins} subtitle="Manage admin accounts" icon={ShieldCheck} accent="sky" onClick={() => navigate('/admin/users')} />
+          <StatCard title="Total Students" value={s.total_students} subtitle="Active residents" icon={Users} accent="emerald" onClick={() => navigate('/admin/students')} />
+          <StatCard title="Occupied Rooms" value={`${s.occupied_rooms}/${s.total_rooms}`} subtitle={`${s.available_beds} beds available`} icon={BedDouble} accent="amber" onClick={() => navigate('/admin/rooms')} />
+          <StatCard title="TQM Avg Score" value={`${s.tqm_avg_rating}/5`} subtitle={`${s.open_complaints} open issues`} icon={Star} accent="navy" onClick={() => navigate('/tqm')} />
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Registered Users by Stakeholder Role</h3>
+            <div className="space-y-2.5">
+              {data.roleBreakdown.map((r) => (
+                <div key={r.role} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                  <span className="text-sm font-medium capitalize text-slate-700 dark:text-slate-200">{r.role.replace('_', ' ')}</span>
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-navy-100 text-navy-800 dark:bg-blue-900/50 dark:text-blue-300">{r.count}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Recent System Accounts</h3>
+            <div className="space-y-2.5">
+              {data.recentUsers.map((u) => (
+                <div key={u.id} className="flex items-center justify-between py-2 border-b last:border-0 border-slate-100 dark:border-slate-800">
+                  <div>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">{u.full_name}</p>
+                    <p className="text-xs text-slate-500">{u.email} • {u.designation || u.role}</p>
+                  </div>
+                  <StatusBadge status={u.is_active ? 'active' : 'closed'} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 0b. ACCOUNTANT DASHBOARD (University ERP Coordination)
+  if (user.role === 'accountant') {
+    const s = data.stats;
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Accountant Fee Coordination Dashboard</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Hostel fee status monitoring, payment verification, and pending dues tracking
+          </p>
+        </div>
+
+        <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-sm text-amber-900 dark:text-amber-200">
+          <strong>University ERP Scope Notice:</strong> {data.erp_note}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard title="Total Billed" value={`₹${s.total_billed.toLocaleString()}`} subtitle={`${s.total_invoices} invoices`} icon={Receipt} accent="navy" onClick={() => navigate('/fees')} />
+          <StatCard title="Total Collected" value={`₹${s.total_collected.toLocaleString()}`} subtitle={`${s.paid_count} paid invoices`} icon={CheckCircle2} accent="emerald" onClick={() => navigate('/fees')} />
+          <StatCard title="Pending Dues" value={`₹${s.total_pending.toLocaleString()}`} subtitle="View unpaid dues" icon={AlertTriangle} accent="amber" onClick={() => navigate('/fees')} />
+          <StatCard title="Overdue Invoices" value={s.overdue_count} subtitle="Past due date" icon={AlertTriangle} accent="rose" onClick={() => navigate('/fees')} />
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Recent Payments</h3>
+            {data.recentPayments.length === 0 ? <EmptyState title="No payments recorded yet" /> : (
+              <div className="space-y-2.5">
+                {data.recentPayments.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between py-2 border-b last:border-0 border-slate-100 dark:border-slate-800">
+                    <div>
+                      <p className="text-sm font-medium text-slate-900 dark:text-white">{p.student_name} ({p.roll_number})</p>
+                      <p className="text-xs text-slate-500">{p.invoice_number} • {p.payment_method} • {p.reference_number || 'Manual'}</p>
+                    </div>
+                    <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">₹{Number(p.amount).toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Top Pending Dues</h3>
+            {data.pendingDues.length === 0 ? <EmptyState title="All fees cleared" /> : (
+              <div className="space-y-2.5">
+                {data.pendingDues.map((d) => (
+                  <div key={d.id} className="flex items-center justify-between py-2 border-b last:border-0 border-slate-100 dark:border-slate-800">
+                    <div>
+                      <p className="text-sm font-medium text-slate-900 dark:text-white">{d.student_name} ({d.roll_number})</p>
+                      <p className="text-xs text-slate-500">{d.invoice_number} • Due {d.due_date}</p>
+                    </div>
+                    <span className="text-sm font-bold text-rose-600 dark:text-rose-400">₹{Number(d.balance).toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 0c. MESS MANAGER DASHBOARD
+  if (user.role === 'mess_manager') {
+    const s = data.stats;
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Mess Manager Dashboard</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Mess menu planning, food feedback monitoring, inventory stock, and food complaints</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard title="Inventory Items" value={s.total_items} subtitle="Manage mess stock" icon={ClipboardList} accent="navy" onClick={() => navigate('/mess')} />
+          <StatCard title="Low Stock Alerts" value={s.low_stock_count} subtitle="Needs restock" icon={AlertTriangle} accent="rose" onClick={() => navigate('/mess')} />
+          <StatCard title="Food Quality Rating" value={`${s.avg_rating}/5`} subtitle={`${s.total_feedback} reviews`} icon={Star} accent="emerald" onClick={() => navigate('/mess-menu')} />
+          <StatCard title="Open Food Complaints" value={s.open_food_complaints} subtitle="Mess Quality tickets" icon={MessageSquareWarning} accent="amber" onClick={() => navigate('/complaints')} />
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Low Stock Items & Suppliers</h3>
+            {data.lowStockItems.length === 0 ? <EmptyState title="All mess stock levels healthy" /> : (
+              <div className="space-y-2.5">
+                {data.lowStockItems.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between py-2 border-b last:border-0 border-slate-100 dark:border-slate-800">
+                    <div>
+                      <p className="text-sm font-medium text-slate-900 dark:text-white">{item.item_name}</p>
+                      <p className="text-xs text-slate-500">{item.category} • Supplier: {item.supplier_name || 'External Vendor'}</p>
+                    </div>
+                    <span className="text-xs font-bold text-rose-600">{item.quantity} / {item.reorder_level} {item.unit}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Recent Mess Food Feedback</h3>
+            {data.recentFeedback.length === 0 ? <EmptyState title="No food feedback yet" /> : (
+              <div className="space-y-2.5">
+                {data.recentFeedback.map((fb) => (
+                  <div key={fb.id} className="py-2 border-b last:border-0 border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-slate-900 dark:text-white capitalize">{fb.meal_type} — {fb.student_name}</span>
+                      <span className="text-xs font-bold text-amber-600">{fb.rating}/5 ★</span>
+                    </div>
+                    {fb.comment && <p className="text-xs text-slate-500 mt-0.5">{fb.comment}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 0d. MAINTENANCE STAFF DASHBOARD
+  if (user.role === 'maintenance_staff') {
+    const s = data.stats;
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Maintenance Staff Dashboard</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Assigned hostel maintenance tickets, repair progress, and resolution history</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard title="Total Requests" value={s.total_requests} subtitle="Maintenance tickets" icon={ClipboardList} accent="navy" onClick={() => navigate('/complaints')} />
+          <StatCard title="Open Tickets" value={s.open_count} subtitle="Awaiting repair" icon={AlertTriangle} accent="rose" onClick={() => navigate('/complaints')} />
+          <StatCard title="In Progress" value={s.in_progress_count} subtitle="Work underway" icon={MessageSquareWarning} accent="amber" onClick={() => navigate('/complaints')} />
+          <StatCard title="Resolved" value={s.resolved_count} subtitle="Completed repairs" icon={CheckCircle2} accent="emerald" onClick={() => navigate('/complaints')} />
+        </div>
+
+        <div className="card p-5">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Active & Recent Maintenance Requests</h3>
+          {data.activeRequests.length === 0 ? <EmptyState title="No maintenance requests" /> : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {data.activeRequests.map((req) => (
+                <div key={req.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <StatusBadge status={req.status} />
+                      <StatusBadge status={req.priority} />
+                      <span className="text-xs text-slate-500">{req.category} • Age: {req.age_hours}h</span>
+                    </div>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">{req.title}</p>
+                    <p className="text-xs text-slate-500">{req.asset_location || req.room_number || 'Hostel Campus'} • Reported by {req.student_name}</p>
+                  </div>
+                  <button onClick={() => navigate('/complaints')} className="btn-secondary text-xs shrink-0">Update Status</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   // 1. ADMINISTRATOR DASHBOARD
   if (user.role === 'admin') {
     const s = data.stats;

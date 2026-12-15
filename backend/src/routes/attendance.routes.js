@@ -6,7 +6,7 @@ const router = express.Router();
 router.use(authenticate);
 
 // GET /api/attendance (supports date, month=YYYY-MM, year=YYYY, status)
-router.get('/', authorize('admin', 'warden', 'student', 'parent'), async (req, res, next) => {
+router.get('/', authorize('super_admin', 'admin', 'warden', 'student', 'parent'), async (req, res, next) => {
   try {
     const { date, month, year, student_id, status } = req.query;
     let sql = `
@@ -21,6 +21,9 @@ router.get('/', authorize('admin', 'warden', 'student', 'parent'), async (req, r
     const params = [];
 
     if (req.user.role === 'student') {
+      if (!req.user.student_id) {
+        return res.json({ success: true, data: [], message: 'No student profile linked to this account.' });
+      }
       sql += ' AND sa.student_id = ?';
       params.push(req.user.student_id);
     } else if (req.user.role === 'parent') {
@@ -30,29 +33,47 @@ router.get('/', authorize('admin', 'warden', 'student', 'parent'), async (req, r
       sql += ` AND sa.student_id IN (${req.user.linked_student_ids.map(() => '?').join(',')})`;
       params.push(...req.user.linked_student_ids);
     } else if (student_id) {
+      const parsedStudentId = Number(student_id);
+      if (!Number.isInteger(parsedStudentId) || parsedStudentId <= 0) {
+        return res.status(400).json({ success: false, message: 'Invalid student_id parameter.' });
+      }
       sql += ' AND sa.student_id = ?';
-      params.push(student_id);
+      params.push(parsedStudentId);
     }
 
     if (date) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) {
+        return res.status(400).json({ success: false, message: 'Invalid date format. Use YYYY-MM-DD.' });
+      }
       sql += ' AND sa.attendance_date = ?';
-      params.push(date);
+      params.push(String(date));
     } else if (month) {
+      if (!/^\d{4}-\d{2}$/.test(String(month))) {
+        return res.status(400).json({ success: false, message: 'Invalid month format. Use YYYY-MM.' });
+      }
       sql += " AND DATE_FORMAT(sa.attendance_date, '%Y-%m') = ?";
-      params.push(month);
+      params.push(String(month));
     } else if (year) {
+      const parsedYear = Number(year);
+      if (!Number.isInteger(parsedYear) || parsedYear < 2000 || parsedYear > 2100) {
+        return res.status(400).json({ success: false, message: 'Invalid year parameter.' });
+      }
       sql += ' AND YEAR(sa.attendance_date) = ?';
-      params.push(Number(year));
+      params.push(parsedYear);
     }
 
     if (status && status !== 'all') {
+      const validStatuses = ['present', 'absent', 'late', 'on_leave'];
+      if (!validStatuses.includes(String(status))) {
+        return res.status(400).json({ success: false, message: 'Invalid attendance status filter.' });
+      }
       sql += ' AND sa.status = ?';
-      params.push(status);
+      params.push(String(status));
     }
 
     sql += ' ORDER BY sa.attendance_date DESC, sp.roll_number ASC';
     const [rows] = await pool.query(sql, params);
-    res.json({ success: true, data: rows });
+    res.json({ success: true, data: Array.isArray(rows) ? rows : [] });
   } catch (err) {
     next(err);
   }
@@ -202,6 +223,9 @@ router.post('/:id/challenge', authorize('student'), async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Please provide a reason for your correction request.' });
     }
 
+    if (!req.user.student_id) {
+      return res.status(400).json({ success: false, message: 'No student profile linked to this account.' });
+    }
     const [[record]] = await pool.query('SELECT * FROM student_attendance WHERE id = ?', [id]);
     if (!record) {
       return res.status(404).json({ success: false, message: 'Attendance record not found.' });

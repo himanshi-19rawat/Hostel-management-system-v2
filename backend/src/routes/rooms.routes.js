@@ -6,7 +6,7 @@ const router = express.Router();
 router.use(authenticate);
 
 // GET /api/rooms
-router.get('/', authorize('admin', 'warden'), async (req, res, next) => {
+router.get('/', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const [rooms] = await pool.query(`
       SELECT r.*,
@@ -23,7 +23,7 @@ router.get('/', authorize('admin', 'warden'), async (req, res, next) => {
 });
 
 // POST /api/rooms
-router.post('/', authorize('admin', 'warden'), async (req, res, next) => {
+router.post('/', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const { room_number, block_name, floor_number, room_type, capacity, monthly_fee, amenities, status } = req.body;
     if (!room_number || !capacity || Number(capacity) <= 0) {
@@ -40,7 +40,7 @@ router.post('/', authorize('admin', 'warden'), async (req, res, next) => {
 });
 
 // PUT /api/rooms/:id
-router.put('/:id', authorize('admin', 'warden'), async (req, res, next) => {
+router.put('/:id', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const { block_name, floor_number, room_type, capacity, monthly_fee, amenities, status } = req.body;
@@ -72,7 +72,7 @@ router.put('/:id', authorize('admin', 'warden'), async (req, res, next) => {
 });
 
 // GET /api/rooms/allocations
-router.get('/allocations', authorize('admin', 'warden'), async (req, res, next) => {
+router.get('/allocations', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const [rows] = await pool.query(`
       SELECT ra.*, r.room_number, r.block_name, r.room_type,

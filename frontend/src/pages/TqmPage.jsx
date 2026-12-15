@@ -21,7 +21,7 @@ const PHASE_STYLES = {
 export default function TqmPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const isManager = ['admin', 'warden'].includes(user?.role);
+  const isManager = ['super_admin', 'admin', 'warden'].includes(user?.role);
 
   const [tab, setTab] = useState('overview'); // 'overview' | 'pareto' | 'pdca' | 'feedback'
   const [analytics, setAnalytics] = useState(null);

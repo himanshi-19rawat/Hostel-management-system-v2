@@ -10,9 +10,13 @@ export default function AttendancePage() {
   const { showToast } = useToast();
   const todayStr = new Date().toISOString().split('T')[0];
 
+  const isStaff = ['admin', 'warden'].includes(user?.role);
+  const isStudent = user?.role === 'student';
+  const [error, setError] = useState('');
+
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [dateFilter, setDateFilter] = useState(todayStr);
+  const [dateFilter, setDateFilter] = useState(isStaff ? todayStr : '');
   const [monthFilter, setMonthFilter] = useState('');
   const [yearFilter, setYearFilter] = useState('');
 
@@ -28,10 +32,9 @@ export default function AttendancePage() {
   const [challengeReason, setChallengeReason] = useState('');
   const [challengeSubmitting, setChallengeSubmitting] = useState(false);
 
-  const isStaff = ['admin', 'warden'].includes(user?.role);
-
   const loadData = async () => {
     setLoading(true);
+    setError('');
     try {
       const params = {};
       if (dateFilter) params.date = dateFilter;
@@ -39,9 +42,12 @@ export default function AttendancePage() {
       else if (yearFilter) params.year = yearFilter;
 
       const res = await api.get('/attendance', { params });
-      setRecords(res.data.data);
+      setRecords(Array.isArray(res.data?.data) ? res.data.data : []);
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to load attendance', 'error');
+      const msg = err.response?.data?.message || 'Failed to load attendance records. Please try again.';
+      setError(msg);
+      setRecords([]);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -224,7 +230,12 @@ export default function AttendancePage() {
           )}
         </div>
 
-        {loading ? <LoadingSpinner /> : records.length === 0 ? <EmptyState title="No attendance records" subtitle="No records found for the selected date/period." /> : (
+        {error ? (
+          <div className="p-6 text-center">
+            <p className="text-sm text-rose-600 dark:text-rose-400 font-medium">{error}</p>
+            <button onClick={loadData} className="btn-secondary text-xs mt-3">Retry</button>
+          </div>
+        ) : loading ? <LoadingSpinner /> : records.length === 0 ? <EmptyState title="No attendance records" subtitle="No records found for the selected date/period." /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="text-xs uppercase bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400">
@@ -236,7 +247,7 @@ export default function AttendancePage() {
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Challenge</th>
                   {isStaff && <th className="px-4 py-3 text-right">Action</th>}
-                  {!isStaff && <th className="px-4 py-3 text-right">Correction</th>}
+                  {isStudent && <th className="px-4 py-3 text-right">Correction</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -292,7 +303,7 @@ export default function AttendancePage() {
                           <option value="on_leave">On Leave</option>
                         </select>
                       </td>
-                    ) : (
+                    ) : isStudent ? (
                       <td className="px-4 py-3 text-right">
                         {r.status === 'late' && (!r.challenge_status || r.challenge_status === 'none') && (
                           <button
@@ -306,7 +317,7 @@ export default function AttendancePage() {
                           </button>
                         )}
                       </td>
-                    )}
+                    ) : null}
                   </tr>
                 ))}
               </tbody>

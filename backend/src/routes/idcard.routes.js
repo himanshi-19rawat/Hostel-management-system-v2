@@ -52,7 +52,7 @@ router.get('/my', authorize('student'), async (req, res, next) => {
 });
 
 // GET /api/idcard/students - List students for Admin/Warden ID card generator
-router.get('/students', authorize('admin', 'warden'), async (req, res, next) => {
+router.get('/students', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const [rows] = await pool.query(`
       SELECT sp.id, sp.roll_number, sp.department, u.full_name, r.room_number
@@ -69,7 +69,7 @@ router.get('/students', authorize('admin', 'warden'), async (req, res, next) => 
 });
 
 // GET /api/idcard/:studentId - Admin/Warden generates ID card for any student
-router.get('/:studentId', authorize('admin', 'warden'), async (req, res, next) => {
+router.get('/:studentId', authorize('super_admin', 'admin', 'warden'), async (req, res, next) => {
   try {
     const card = await buildIdCard(req.params.studentId);
     if (!card) return res.status(404).json({ success: false, message: 'Student not found.' });
