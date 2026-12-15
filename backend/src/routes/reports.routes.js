@@ -1,5 +1,4 @@
 const express = require('express');
-const PDFDocument = require('pdfkit');
 const ExcelJS = require('exceljs');
 const pool = require('../config/db');
 const { authenticate, authorize } = require('../middleware/auth');
@@ -110,6 +109,17 @@ router.get('/export', authorize('super_admin', 'admin', 'warden', 'accountant', 
     }
 
     // PDF format
+    let PDFDocument;
+    try {
+      PDFDocument = require('pdfkit');
+    } catch (e) {
+      if (e.code === 'ERR_REQUIRE_ESM') {
+        const mod = await import('pdfkit');
+        PDFDocument = mod.default || mod;
+      } else {
+        throw e;
+      }
+    }
     const doc = new PDFDocument({ margin: 36, size: 'A4', layout: 'landscape' });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="hostel_${type}_report.pdf"`);
