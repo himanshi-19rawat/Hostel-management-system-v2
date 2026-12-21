@@ -12,7 +12,8 @@
     "db:migrate:v3": "node database/migrate_v3.js",
     "db:migrate:v4": "node database/migrate_v4.js",
     "db:migrate:v5": "node database/migrate_v5.js",
-    "db:migrate:v6": "node database/migrate_v6.js"
+    "db:migrate:v6": "node database/migrate_v6.js",
+    "db:migrate:v7": "node database/migrate_v7.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

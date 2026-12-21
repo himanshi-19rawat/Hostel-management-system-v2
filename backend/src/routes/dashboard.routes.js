@@ -174,6 +174,45 @@ router.get('/summary', authenticate, async (req, res, next) => {
       });
     }
 
+    if (role === 'vendor') {
+      const [[orderStats]] = await pool.query(`
+        SELECT
+          COUNT(*) AS total_orders,
+          SUM(CASE WHEN delivery_status = 'awaiting_dispatch' THEN 1 ELSE 0 END) AS awaiting_dispatch,
+          SUM(CASE WHEN delivery_status = 'dispatched' THEN 1 ELSE 0 END) AS dispatched,
+          SUM(CASE WHEN delivery_status = 'delivered' THEN 1 ELSE 0 END) AS delivered
+        FROM mess_restock_requests
+        WHERE status = 'ordered'
+      `);
+      const [orders] = await pool.query(`
+        SELECT rr.*, ru.full_name AS requested_by_name, hu.full_name AS approved_by_name
+        FROM mess_restock_requests rr
+        JOIN users ru ON rr.requested_by = ru.id
+        LEFT JOIN users hu ON rr.handled_by = hu.id
+        WHERE rr.status = 'ordered'
+        ORDER BY FIELD(rr.delivery_status, 'awaiting_dispatch', 'dispatched', 'delivered'), rr.handled_at DESC
+        LIMIT 10
+      `);
+      const [suppliedItems] = await pool.query(`
+        SELECT item_name, category, unit, supplier_name, last_restocked_at
+        FROM mess_inventory
+        ORDER BY item_name ASC
+        LIMIT 12
+      `);
+      return res.json({
+        success: true,
+        role,
+        stats: {
+          total_orders: orderStats.total_orders,
+          awaiting_dispatch: Number(orderStats.awaiting_dispatch || 0),
+          dispatched: Number(orderStats.dispatched || 0),
+          delivered: Number(orderStats.delivered || 0)
+        },
+        orders,
+        suppliedItems
+      });
+    }
+
     if (role === 'admin') {
       const [[hostelStats]] = await pool.query(
         'SELECT COUNT(*) AS total_hostels, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active_hostels FROM hostels'

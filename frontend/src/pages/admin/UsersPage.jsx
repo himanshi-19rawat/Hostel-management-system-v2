@@ -120,6 +120,7 @@ export default function UsersPage() {
             <option value="student">Student</option>
             <option value="parent">Parent</option>
             <option value="security">Security Staff</option>
+            <option value="vendor">Vendor / Supplier</option>
           </select>
         </div>
 
@@ -203,6 +204,7 @@ export default function UsersPage() {
                 <option value="maintenance_staff">Maintenance Staff</option>
                 <option value="parent">Parent</option>
                 <option value="security">Security Staff</option>
+                <option value="vendor">Vendor / Supplier</option>
                 <option value="student">Student</option>
               </select>
             </div>

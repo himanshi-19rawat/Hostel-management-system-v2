@@ -117,16 +117,20 @@ router.get('/', authorize('super_admin', 'admin', 'warden', 'mess_manager'), asy
   }
 });
 
-// GET /api/mess/restock-requests - Mess Manager sees own/all, Warden/Super Admin/Admin see all
-router.get('/restock-requests', authorize('super_admin', 'admin', 'warden', 'mess_manager'), async (req, res, next) => {
+// GET /api/mess/restock-requests - Mess Manager/Warden/Admin see all; Vendor sees approved/ordered supply orders
+router.get('/restock-requests', authorize('super_admin', 'admin', 'warden', 'mess_manager', 'vendor'), async (req, res, next) => {
   try {
-    const [rows] = await pool.query(`
+    let sql = `
       SELECT rr.*, ru.full_name AS requested_by_name, hu.full_name AS handled_by_name
       FROM mess_restock_requests rr
       JOIN users ru ON rr.requested_by = ru.id
       LEFT JOIN users hu ON rr.handled_by = hu.id
-      ORDER BY FIELD(rr.status, 'pending', 'ordered', 'rejected'), rr.created_at DESC
-    `);
+    `;
+    if (req.user.role === 'vendor') {
+      sql += " WHERE rr.status = 'ordered'";
+    }
+    sql += " ORDER BY FIELD(rr.status, 'pending', 'ordered', 'rejected'), rr.created_at DESC";
+    const [rows] = await pool.query(sql);
     res.json({ success: true, data: rows });
   } catch (err) {
     next(err);
@@ -189,6 +193,31 @@ router.patch('/restock-requests/:id', authorize('warden'), async (req, res, next
     );
 
     res.json({ success: true, message: `Restock request marked ${status}.` });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PATCH /api/mess/restock-requests/:id/delivery - Vendor updates dispatch/delivery status on ordered items
+router.patch('/restock-requests/:id/delivery', authorize('vendor'), async (req, res, next) => {
+  try {
+    const { delivery_status, delivery_notes } = req.body;
+    if (!['awaiting_dispatch', 'dispatched', 'delivered'].includes(delivery_status)) {
+      return res.status(400).json({ success: false, message: 'Invalid delivery_status.' });
+    }
+    const [[rr]] = await pool.query("SELECT * FROM mess_restock_requests WHERE id = ? AND status = 'ordered'", [req.params.id]);
+    if (!rr) {
+      return res.status(404).json({ success: false, message: 'Ordered supply request not found.' });
+    }
+    await pool.query(
+      'UPDATE mess_restock_requests SET delivery_status = ?, delivery_notes = COALESCE(?, delivery_notes), vendor_user_id = ? WHERE id = ?',
+      [delivery_status, delivery_notes || null, req.user.id, rr.id]
+    );
+    await pool.query(
+      'INSERT INTO notifications (role_target, title, message, type) VALUES (?, ?, ?, ?)',
+      ['warden', 'Vendor Delivery Update', `${req.user.full_name} marked ${rr.item_name} (${rr.requested_units} ${rr.unit}) as ${delivery_status.replace('_', ' ')}.`, delivery_status === 'delivered' ? 'success' : 'info']
+    );
+    res.json({ success: true, message: `Delivery status updated to ${delivery_status.replace('_', ' ')}.` });
   } catch (err) {
     next(err);
   }

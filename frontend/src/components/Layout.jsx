@@ -5,7 +5,7 @@ import {
   ClipboardList, ShieldCheck, UtensilsCrossed, MessageSquareWarning,
   Bell, BarChart3, Settings, LogOut, Sun, Moon, Menu, X, UserCheck,
   Package, Search, IdCard, Activity, QrCode, UserPlus, Star, User, HelpCircle,
-  Wallet, CalendarClock
+  Wallet, CalendarClock, Truck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -120,6 +120,12 @@ const ROLE_NAV = {
     { to: '/search', label: 'Student Search', icon: Search },
     { to: '/notices', label: 'Staff Notices', icon: Bell },
     ...COMMON_LINKS
+  ],
+  vendor: [
+    { to: '/dashboard', label: 'Vendor Dashboard', icon: LayoutDashboard },
+    { to: '/vendor-orders', label: 'Supply Orders & Deliveries', icon: Truck },
+    { to: '/notices', label: 'Hostel Notices', icon: Bell },
+    ...COMMON_LINKS
   ]
 };
 
@@ -132,7 +138,8 @@ const ROLE_LABELS = {
   maintenance_staff: 'Maintenance Staff Portal',
   student: 'Student Portal',
   parent: 'Parent Portal',
-  security: 'Security Gate Console'
+  security: 'Security Gate Console',
+  vendor: 'Vendor / Supplier Portal'
 };
 
 export default function Layout({ children }) {

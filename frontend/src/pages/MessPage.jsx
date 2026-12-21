@@ -167,7 +167,14 @@ export default function MessPage() {
                     <td className="px-4 py-3 text-xs text-slate-500">{r.supplier_name || 'Available Supplier'}</td>
                     <td className="px-4 py-3 text-xs text-slate-500">{r.requested_by_name}</td>
                     <td className="px-4 py-3">
-                      <StatusBadge status={r.status === 'ordered' ? 'approved' : r.status === 'rejected' ? 'rejected' : 'pending'} />
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <StatusBadge status={r.status === 'ordered' ? 'approved' : r.status === 'rejected' ? 'rejected' : 'pending'} />
+                        {r.status === 'ordered' && r.delivery_status && (
+                          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 capitalize">
+                            {r.delivery_status.replace('_', ' ')}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     {isWarden && (
                       <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">

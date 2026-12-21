@@ -278,6 +278,67 @@ export default function DashboardPage() {
     );
   }
 
+  // 0e. VENDOR / SUPPLIER DASHBOARD
+  if (user.role === 'vendor') {
+    const s = data.stats;
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Vendor / Supplier Dashboard</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Track approved hostel supply orders, dispatch progress, and supplied item catalog
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard title="Total Supply Orders" value={s.total_orders} subtitle="Warden approved" icon={ClipboardList} accent="navy" onClick={() => navigate('/vendor-orders')} />
+          <StatCard title="Awaiting Dispatch" value={s.awaiting_dispatch} subtitle="Ready to ship" icon={AlertTriangle} accent="amber" onClick={() => navigate('/vendor-orders')} />
+          <StatCard title="Dispatched" value={s.dispatched} subtitle="In transit" icon={CalendarCheck} accent="sky" onClick={() => navigate('/vendor-orders')} />
+          <StatCard title="Delivered" value={s.delivered} subtitle="Completed supplies" icon={CheckCircle2} accent="emerald" onClick={() => navigate('/vendor-orders')} />
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div className="card p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Active & Recent Supply Orders</h3>
+              <button onClick={() => navigate('/vendor-orders')} className="text-xs font-semibold text-blue-600 hover:underline">Manage All</button>
+            </div>
+            {data.orders.length === 0 ? <EmptyState title="No supply orders yet" /> : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {data.orders.map((o) => (
+                  <div key={o.id} className="py-2.5 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white">{o.item_name} ({o.requested_units} {o.unit})</p>
+                      <p className="text-xs text-slate-500">Approved by {o.approved_by_name || 'Warden'}</p>
+                    </div>
+                    <StatusBadge status={o.delivery_status === 'delivered' ? 'resolved' : o.delivery_status === 'dispatched' ? 'in_progress' : 'pending'} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Hostel Mess Supply Catalog</h3>
+            {data.suppliedItems.length === 0 ? <EmptyState title="No catalog items" /> : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {data.suppliedItems.map((it, idx) => (
+                  <div key={idx} className="py-2 flex items-center justify-between text-sm">
+                    <div>
+                      <p className="font-medium text-slate-900 dark:text-white">{it.item_name}</p>
+                      <p className="text-xs text-slate-500">{it.category} • Unit: {it.unit}</p>
+                    </div>
+                    <span className="text-xs text-slate-400">{it.supplier_name || 'Vendor'}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // 1. ADMINISTRATOR DASHBOARD
   if (user.role === 'admin') {
     const s = data.stats;

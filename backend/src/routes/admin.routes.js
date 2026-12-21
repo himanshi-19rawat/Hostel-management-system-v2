@@ -43,7 +43,7 @@ router.post('/users', authorize('super_admin', 'admin'), async (req, res, next) 
     if (!full_name || !email || !password || !role) {
       return res.status(400).json({ success: false, message: 'full_name, email, password, and role are required.' });
     }
-    const validRoles = ['super_admin', 'admin', 'warden', 'student', 'parent', 'security', 'accountant', 'mess_manager', 'maintenance_staff'];
+    const validRoles = ['super_admin', 'admin', 'warden', 'student', 'parent', 'security', 'accountant', 'mess_manager', 'maintenance_staff', 'vendor'];
     if (!validRoles.includes(role)) {
       return res.status(400).json({ success: false, message: 'Invalid role specified.' });
     }

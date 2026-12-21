@@ -34,6 +34,7 @@ import HostelsPage from './pages/admin/HostelsPage';
 import AuditLogsPage from './pages/admin/AuditLogsPage';
 import ExpensesPage from './pages/admin/ExpensesPage';
 import StaffDutiesPage from './pages/admin/StaffDutiesPage';
+import VendorOrdersPage from './pages/VendorOrdersPage';
 
 function ProtectedRoute({ children, roles }) {
   const { user, loading } = useAuth();
@@ -71,6 +72,7 @@ function AppRoutes() {
       <Route path="/requests" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'student', 'parent', 'security']}><RequestsPage /></ProtectedRoute>} />
       <Route path="/gate-logs" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'parent', 'security', 'student']}><GateLogsPage /></ProtectedRoute>} />
       <Route path="/mess" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'mess_manager']}><MessPage /></ProtectedRoute>} />
+      <Route path="/vendor-orders" element={<ProtectedRoute roles={['vendor', 'warden', 'admin', 'super_admin']}><VendorOrdersPage /></ProtectedRoute>} />
       <Route path="/mess-menu" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'mess_manager', 'student']}><MessMenuPage /></ProtectedRoute>} />
       <Route path="/complaints" element={<ProtectedRoute roles={['super_admin', 'admin', 'warden', 'mess_manager', 'maintenance_staff', 'student']}><ComplaintsPage /></ProtectedRoute>} />
       <Route path="/notices" element={<ProtectedRoute><NoticesPage /></ProtectedRoute>} />

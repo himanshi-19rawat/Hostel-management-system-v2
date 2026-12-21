@@ -21,7 +21,7 @@ router.get('/', async (req, res, next) => {
       sql += " AND n.target_audience IN ('all', 'students')";
     } else if (req.user.role === 'parent') {
       sql += " AND n.target_audience IN ('all', 'parents')";
-    } else if (['security', 'accountant', 'mess_manager', 'maintenance_staff'].includes(req.user.role)) {
+    } else if (['security', 'accountant', 'mess_manager', 'maintenance_staff', 'vendor'].includes(req.user.role)) {
       sql += " AND n.target_audience IN ('all', 'staff')";
     }
 
